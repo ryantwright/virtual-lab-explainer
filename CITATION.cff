@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "This explainer describes the research cited below. If you use the research, please cite the paper."
+title: "The Virtual Lab — interactive explainer"
+abstract: "An interactive explainer for the Virtual Lab, a multi-agent research framework in which a human researcher runs meetings with LLM agents that design, build, and score a computational pipeline."
+type: software
+authors:
+  - family-names: Wright
+    given-names: Ryan
+url: "https://ryantwright.github.io/virtual-lab-explainer/"
+repository-code: "https://github.com/ryantwright/virtual-lab-explainer"
+license: MIT
+preferred-citation:
+  type: article
+  title: "The Virtual Lab of AI agents designs new SARS-CoV-2 nanobodies"
+  authors:
+    - family-names: Swanson
+      given-names: Kyle
+      orcid: "https://orcid.org/0000-0002-7385-7844"
+    - family-names: Wu
+      given-names: Wesley
+      orcid: "https://orcid.org/0000-0003-4594-0699"
+    - family-names: Bulaong
+      given-names: "Nash L."
+    - family-names: Pak
+      given-names: "John E."
+      orcid: "https://orcid.org/0000-0002-2998-9735"
+    - family-names: Zou
+      given-names: James
+      orcid: "https://orcid.org/0000-0001-8880-4764"
+  journal: "Nature"
+  volume: 646
+  issue: 8085
+  year: 2025
+  month: 7
+  doi: "10.1038/s41586-025-09442-9"
+  url: "https://doi.org/10.1038/s41586-025-09442-9"

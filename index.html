@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Virtual Lab — how a team of AI agents ran a research project</title>
+<meta name="description" content="An interactive walkthrough of the Virtual Lab: a human researcher runs meetings with LLM agents, and the agents design, build, and score a computational pipeline. Includes a meeting simulator and a builder for your own research question.">
+<meta property="og:title" content="The Virtual Lab">
+<meta property="og:description" content="A human wrote 1.3% of the words. The agents wrote the rest, including all the code.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#232D4B; --ink-soft:#59607A; --ink-faint:#8C91A2;
+  --paper:#FAFAF8; --paper-2:#F1F1EC; --paper-3:#E8E8E1;
+  --rule:#DCDCD4; --rule-strong:#B6B7AE;
+  --signal:#E57200;
+  --pi:#463C8C; --pi-bg:#EEECF8;
+  --sci:#0D6A52; --sci-bg:#E5F2ED;
+  --crit:#A2431E; --crit-bg:#F8E9E2;
+  --hum:#232D4B; --hum-bg:#E8E9ED;
+  --sans:'Libre Franklin', 'Helvetica Neue', Arial, sans-serif;
+  --serif:'Libre Caslon Text', Georgia, 'Times New Roman', serif;
+  --mono:'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--serif); font-size:17px; line-height:1.65;
+  font-feature-settings:"kern" 1;
+}
+.wrap{max-width:1060px;margin:0 auto;padding:0 28px}
+@media(max-width:640px){.wrap{padding:0 18px}}
+
+h1,h2,h3,h4{font-family:var(--sans);font-weight:800;margin:0;letter-spacing:-0.022em;line-height:1.08}
+h2{font-size:clamp(1.7rem,4vw,2.35rem);margin-bottom:.6rem}
+h3{font-size:1.12rem;font-weight:600;letter-spacing:-0.01em;margin-bottom:.35rem}
+p{margin:0 0 1.05rem}
+p:last-child{margin-bottom:0}
+a{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;text-decoration-color:var(--rule-strong)}
+a:hover{text-decoration-color:var(--signal)}
+:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+code,.mono{font-family:var(--mono);font-size:.86em}
+.lede{font-size:1.22rem;line-height:1.55}
+@media(max-width:640px){.lede{font-size:1.08rem}}
+.small{font-size:.94rem;line-height:1.6;color:var(--ink-soft)}
+.eyebrow{font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint);font-weight:500}
+
+.row{display:grid;grid-template-columns:148px minmax(0,1fr);gap:34px;align-items:start}
+@media(max-width:820px){.row{grid-template-columns:1fr;gap:12px}}
+section{padding:64px 0;border-top:1px solid var(--rule)}
+section:first-of-type{border-top:none}
+
+/* ---------- hero ---------- */
+.hero{padding:0;border:none}
+.masthead{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:22px 0;border-bottom:1px solid var(--ink);flex-wrap:wrap}
+.masthead .eyebrow{color:var(--ink)}
+.heroGrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center;padding:56px 0 60px}
+@media(max-width:900px){.heroGrid{grid-template-columns:1fr;gap:34px;padding:38px 0 46px}}
+.display{font-family:var(--sans);font-weight:800;font-size:clamp(2.15rem,7.4vw,4.7rem);line-height:.95;letter-spacing:-0.04em;margin:0 0 1.2rem}
+.display em{font-family:var(--serif);font-weight:400;font-style:italic;letter-spacing:-0.01em}
+
+.plate{background:var(--paper-2);border:1px solid var(--rule-strong);border-radius:10px;padding:16px 14px 12px}
+.plateGrid{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}
+.well{aspect-ratio:1;border-radius:50%;background:var(--paper-3);border:1px solid var(--rule-strong);opacity:0;transform:scale(.55);transition:opacity .32s ease,transform .32s ease,background .32s ease,border-color .32s ease}
+.well.in{opacity:1;transform:scale(1)}
+.well.design{background:var(--pi);border-color:var(--pi)}
+.well.ctrl{background:transparent;border-color:var(--ink-soft);border-width:1.5px}
+.well.hit{background:var(--signal);border-color:var(--signal);box-shadow:0 0 0 3px rgba(229,114,0,.22)}
+.plateKey{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-family:var(--mono);font-size:.68rem;letter-spacing:.04em;color:var(--ink-soft);text-transform:uppercase}
+.plateKey span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+@media(prefers-reduced-motion:reduce){.well{transition:none;opacity:1;transform:none}}
+
+.statline{display:flex;flex-wrap:wrap;gap:0;border-top:1px solid var(--ink);border-bottom:1px solid var(--rule);margin-top:0}
+.stat{flex:1 1 150px;padding:16px 18px 15px;border-right:1px solid var(--rule)}
+.stat:last-child{border-right:none}
+.stat b{display:block;font-family:var(--sans);font-weight:800;font-size:1.7rem;letter-spacing:-0.02em;line-height:1.1}
+.stat span{font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint)}
+
+/* ---------- shared bits ---------- */
+.cardset{display:grid;gap:14px;margin:1.4rem 0 0}
+.card{background:#fff;border:1px solid var(--rule);border-radius:10px;padding:18px 20px}
+.roleCard{display:grid;grid-template-columns:112px minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px solid var(--rule)}
+.roleCard:first-child{border-top:none}
+@media(max-width:560px){.roleCard{grid-template-columns:1fr;gap:2px}}
+.roleCard dt{font-family:var(--mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);padding-top:4px}
+.roleCard dd{margin:0;font-size:1rem}
+.tag{display:inline-flex;align-items:center;gap:7px;font-family:var(--sans);font-size:.83rem;font-weight:600;padding:5px 11px;border-radius:5px;margin:0 6px 6px 0}
+.tag.pi{background:var(--pi-bg);color:var(--pi)}
+.tag.sci{background:var(--sci-bg);color:var(--sci)}
+.tag.crit{background:var(--crit-bg);color:var(--crit)}
+.tag.hum{background:var(--hum-bg);color:var(--hum)}
+.rule{border:none;border-top:1px solid var(--rule);margin:0}
+
+/* ---------- controls ---------- */
+label.f{display:block;font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:6px}
+select,input[type=text],textarea{
+  width:100%;font-family:var(--sans);font-size:.95rem;color:var(--ink);
+  background:#fff;border:1px solid var(--rule-strong);border-radius:6px;padding:9px 11px;
+}
+textarea{font-family:var(--serif);font-size:1rem;line-height:1.5;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--signal)}
+button{
+  font-family:var(--sans);font-size:.9rem;font-weight:600;color:var(--ink);
+  background:#fff;border:1px solid var(--ink);border-radius:6px;padding:9px 16px;cursor:pointer;
+  transition:background .15s,color .15s;
+}
+button:hover{background:var(--ink);color:var(--paper)}
+button.ghost{border-color:var(--rule-strong);font-weight:400}
+button.ghost:hover{background:var(--paper-2);color:var(--ink)}
+.ctrlbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:16px;margin-bottom:20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.stats div{background:#fff;padding:11px 13px}
+.stats b{display:block;font-family:var(--sans);font-weight:800;font-size:1.28rem;letter-spacing:-0.02em}
+.stats span{font-family:var(--mono);font-size:.64rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}
+
+/* ---------- transcript ---------- */
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
+.chip{display:inline-flex;align-items:center;gap:7px;font-family:var(--sans);font-size:.82rem;font-weight:600;padding:5px 11px;border-radius:5px;opacity:.36;transition:opacity .25s}
+.chip.on{opacity:1}
+.chip .dot{width:7px;height:7px}
+.turn{display:grid;grid-template-columns:132px minmax(0,1fr);gap:20px;padding:15px 0;border-top:1px solid var(--rule)}
+@media(max-width:640px){.turn{grid-template-columns:1fr;gap:5px}}
+.turn .who{font-family:var(--sans);font-size:.86rem;font-weight:600;line-height:1.3}
+.turn .meta{font-family:var(--mono);font-size:.65rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);margin-top:3px}
+.turn .say{font-size:1.01rem;line-height:1.62}
+.gate{border:1.5px solid var(--ink);border-radius:10px;padding:16px 18px;margin:16px 0;background:#fff}
+.gate .gq{font-family:var(--sans);font-weight:600;font-size:1.02rem;line-height:1.4;margin-bottom:12px}
+.turn.human{background:var(--hum-bg);border-radius:9px;padding:15px 17px;border-top:none;margin:14px 0;grid-template-columns:112px minmax(0,1fr)}
+.outcome{border-left:3px solid var(--rule-strong);padding:12px 0 12px 18px;margin-top:22px;font-size:1rem;line-height:1.6}
+.outcome.bad{border-left-color:var(--crit)}
+.outcome.good{border-left-color:var(--sci)}
+button:disabled{opacity:.45;cursor:default}
+button:disabled:hover{background:#fff;color:var(--ink)}
+@media(max-width:640px){.turn.human{grid-template-columns:1fr}}
+.merge{margin-top:22px;border-top:2px solid var(--ink);padding-top:16px}
+.mrun{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;padding:4px 0;font-size:.95rem}
+.mrun span{font-family:var(--mono);font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);padding-top:4px}
+.mout{background:var(--pi-bg);color:var(--pi);border-radius:8px;padding:14px 16px;margin-top:12px;font-size:1rem;line-height:1.6}
+
+/* ---------- phases ---------- */
+.phase{display:grid;grid-template-columns:56px minmax(0,1fr);gap:22px;padding:20px 0;border-top:1px solid var(--rule)}
+.phase .n{font-family:var(--sans);font-weight:800;font-size:1.5rem;color:var(--rule-strong);letter-spacing:-0.03em;line-height:1}
+.phase .k{font-family:var(--mono);font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);margin-top:5px}
+
+/* ---------- funnel ---------- */
+.funnel{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;margin:18px 0}
+.fstage{border-radius:9px;padding:13px 15px}
+.fstage .fl{font-family:var(--mono);font-size:.65rem;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.fstage .fv{font-family:var(--sans);font-weight:800;font-size:1.55rem;letter-spacing:-0.025em;line-height:1.15;margin:3px 0 1px}
+.fstage .fc{font-size:.82rem;font-family:var(--sans);opacity:.85}
+
+/* ---------- builder ---------- */
+.rail{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}
+.pip{font-family:var(--mono);font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;padding:5px 11px;border-radius:20px;background:var(--paper-2);color:var(--ink-faint)}
+.pip.on{background:var(--ink);color:var(--paper)}
+.pip.done{color:var(--ink-soft)}
+.opt{display:block;width:100%;text-align:left;font-family:var(--serif);font-size:1rem;font-weight:400;line-height:1.5;padding:11px 14px;margin-bottom:7px;background:#fff;border:1px solid var(--rule-strong);border-radius:7px;cursor:pointer}
+.opt:hover{background:var(--paper-2);color:var(--ink)}
+.opt.sel{border:2px solid var(--signal);padding:10px 13px;background:#fff}
+.ask{font-family:var(--sans);font-weight:600;font-size:1.05rem;margin:0 0 8px}
+.warn{font-family:var(--sans);font-size:.86rem;color:var(--crit)}
+ol.steps{padding-left:0;list-style:none;counter-reset:s;margin:0}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;padding:9px 0;border-top:1px solid var(--rule);font-size:1rem;line-height:1.55}
+ol.steps li::before{content:counter(s,decimal-leading-zero);font-family:var(--mono);font-size:.72rem;color:var(--ink-faint);padding-top:4px}
+
+footer{border-top:1px solid var(--ink);padding:34px 0 60px;font-size:.92rem;color:var(--ink-soft)}
+.cite{font-size:.92rem;line-height:1.6}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+<header class="masthead">
+  <span class="eyebrow">Swanson et al., Nature, 2025</span>
+  <span class="eyebrow">An interactive walkthrough</span>
+</header>
+
+<main>
+<section class="hero">
+  <div class="heroGrid">
+    <div>
+      <h1 class="display">A team of AI agents<br>ran the meetings.<br>A human wrote <em>1.3%</em><br>of the words.</h1>
+      <p class="lede">The Virtual Lab is a research framework, not a chatbot. A human researcher poses a question. An AI principal investigator recruits a team of specialist agents, runs them through structured meetings, and hands back a decision. In the published demonstration the agents designed a computational pipeline, wrote every line of its code, and produced 92 nanobodies that a wet lab then tested.</p>
+    </div>
+    <div>
+      <div class="plate" aria-hidden="true"><div class="plateGrid" id="plate"></div></div>
+      <div class="plateKey">
+        <span><i class="dot" style="background:var(--pi)"></i>92 designs</span>
+        <span><i class="dot" style="background:transparent;border:1.5px solid var(--ink-soft)"></i>4 controls</span>
+        <span><i class="dot" style="background:var(--signal)"></i>2 hits</span>
+      </div>
+      <p class="small" style="margin-top:12px">Every design the agents produced, laid out the way it reached the bench. Two gained binding to a variant their parent nanobody could not touch.</p>
+    </div>
+  </div>
+
+  <div class="statline">
+    <div class="stat"><b>1,596</b><span>human words</span></div>
+    <div class="stat"><b>122,462</b><span>agent words</span></div>
+    <div class="stat"><b>1,284</b><span>structures folded</span></div>
+    <div class="stat"><b>92</b><span>molecules tested</span></div>
+    <div class="stat"><b>5–10 min</b><span>per meeting</span></div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="row">
+    <div class="eyebrow">The framework</div>
+    <div>
+      <h2>Four fields, two meeting types, one critic</h2>
+      <p>The whole architecture fits on a page. Every agent is a prompt with four fields. The human writes the fields for the principal investigator and the critic, then hands the PI a paragraph describing the project. The PI writes the rest of the team itself, using its own definition as the template.</p>
+
+      <dl style="margin:1.6rem 0 0;border-bottom:1px solid var(--rule)">
+        <div class="roleCard"><dt>Title</dt><dd>What the agent is called. Machine Learning Specialist, not Agent 3.</dd></div>
+        <div class="roleCard"><dt>Expertise</dt><dd>The specific competence. Vague expertise produces vague advice, so this field does real work.</dd></div>
+        <div class="roleCard"><dt>Goal</dt><dd>What the agent is optimizing for across the whole project.</dd></div>
+        <div class="roleCard"><dt>Role</dt><dd>What it is responsible for in this particular collaboration.</dd></div>
+      </dl>
+
+      <h3 style="margin-top:2.4rem">Team meetings</h3>
+      <p>Everyone in the room. The PI opens with its own read and a set of guiding questions. Each scientist speaks in turn, the critic responds to all of them, and the PI synthesizes and asks follow-ups. That is one round. After the last round the PI writes a summary and a recommendation. The human reads only that summary, which is the point of the whole structure.</p>
+
+      <h3 style="margin-top:1.8rem">Individual meetings</h3>
+      <p>One agent and a specific task, usually writing code. The critic reviews each draft and the agent revises. With zero rounds the agent answers once and the meeting ends.</p>
+
+      <h3 style="margin-top:1.8rem">Parallel meetings</h3>
+      <p>Run the identical meeting five times at a creative temperature, then run a merge meeting at a low one. The merge is not a vote. It takes the best version of each element across the five runs, which matters most when some runs produce working code and others produce something that only looks like working code.</p>
+    </div>
+  </div>
+</section>
+
+<section id="sim">
+  <div class="row">
+    <div class="eyebrow">Run one</div>
+    <div>
+      <h2>Sit in on a meeting</h2>
+      <p class="small" style="margin-bottom:24px">Three real meetings from the published project. The simulation stops wherever a human researcher actually holds a lever and asks you what to do. Your answers change how the meeting ends, and one path ends badly.</p>
+      <div id="simRoot"></div>
+    </div>
+  </div>
+</section>
+
+<section id="phases">
+  <div class="row">
+    <div class="eyebrow">The project</div>
+    <div>
+      <h2>Five phases, start to finish</h2>
+      <p>The task was to design a binder for a recent SARS-CoV-2 variant, where the existing therapies had stopped working. Everything below was decided by the agents.</p>
+      <div style="margin-top:1.6rem">
+        <div class="phase"><div><div class="n">01</div><div class="k">individual</div></div><div><h3>Team selection</h3><p class="small">An individual meeting with the PI, five times in parallel. Different runs proposed different teams, including a virologist and an antibody engineer that did not survive the merge. The merged team: immunologist, machine learning specialist, computational biologist.</p></div></div>
+        <div class="phase"><div><div class="n">02</div><div class="k">team</div></div><div><h3>Project specification</h3><p class="small">Nanobodies over antibodies. Modify existing scaffolds rather than design from scratch. Four starting points with published structures: Ty1, H11-D4, Nb21, VHH-72. The team refused to commit until the agenda said to choose only one.</p></div></div>
+        <div class="phase"><div><div class="n">03</div><div class="k">team</div></div><div><h3>Tools selection</h3><p class="small">ESM for sequence likelihood, AlphaFold-Multimer for the complex, Rosetta for binding energy. Three orthogonal signals rather than one score to game.</p></div></div>
+        <div class="phase"><div><div class="n">04</div><div class="k">individual ×3</div></div><div><h3>Tools implementation</h3><p class="small">One meeting per tool with the relevant scientist and the critic. A 130-line Python script, a 144-line script, a 30-line RosettaScripts XML plus 71 more lines of Python. First drafts contained placeholders that the critic caught.</p></div></div>
+        <div class="phase"><div><div class="n">05</div><div class="k">individual</div></div><div><h3>Workflow design</h3><p class="small">The PI wrote the selection rule that ties the three tools together, including the negative weight on binding energy, which is correct and easy to get backwards.</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="loop">
+  <div class="row">
+    <div class="eyebrow">What it built</div>
+    <div>
+      <h2>The loop the agents wrote</h2>
+      <p class="small" style="margin-bottom:22px">Five rounds, run independently for each of the four starting nanobodies. Step through them.</p>
+      <div id="loopRoot"></div>
+    </div>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="row">
+    <div class="eyebrow">The limits</div>
+    <div>
+      <h2>What it cannot do</h2>
+      <p>Any scientist will find these in the first five minutes, so they are worth stating first.</p>
+      <div class="cardset">
+        <div class="card"><h3>It is frozen at its training cutoff</h3><p class="small" style="margin:0">The agents reached for AlphaFold-Multimer when AlphaFold 3 already existed, and wrote code against function names that had since changed. The human caught those errors, and the agents fixed them once told.</p></div>
+        <div class="card"><h3>It will not decide unless forced</h3><p class="small" style="margin:0">Asked to choose between designing from scratch and modifying existing binders, the team kept recommending both until the agenda explicitly said to choose one. The instruction that forces a commitment is the highest-leverage thing the human writes.</p></div>
+        <div class="card"><h3>The search was greedy</h3><p class="small" style="margin:0">One mutation at a time, keep the best five, repeat. That structure cannot find mutation pairs that only help together. The critic named this during the meeting and the team accepted it on the record rather than fixing it.</p></div>
+        <div class="card"><h3>One domain, no baseline</h3><p class="small" style="margin:0">Outside reviewers noted that this is a single application, that nothing was benchmarked against simply prompting one model without the agent structure, and that the weights in the scoring rule were never validated.</p></div>
+      </div>
+      <p style="margin-top:1.6rem">None of this makes the result less real. The 92 molecules existed, over 90% expressed and stayed soluble, and two of them bound a variant their parents could not. But the framework is a way of organizing a conversation, not a source of new knowledge, and it inherits every limitation of the model underneath it.</p>
+    </div>
+  </div>
+</section>
+
+<section id="build">
+  <div class="row">
+    <div class="eyebrow">Your turn</div>
+    <div>
+      <h2>Build one for your own question</h2>
+      <p class="small" style="margin-bottom:24px">Four decisions, the same four the human actually made. Pick from the options or write your own.</p>
+      <div id="buildRoot"></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="row">
+    <div class="eyebrow">Source</div>
+    <div>
+      <p class="cite" style="margin-bottom:1rem">Swanson, K., Wu, W., Bulaong, N.L. et al. The Virtual Lab of AI agents designs new SARS-CoV-2 nanobodies. <i>Nature</i> (2025). <a href="https://doi.org/10.1038/s41586-025-09442-9">doi.org/10.1038/s41586-025-09442-9</a></p>
+      <p class="cite" style="margin-bottom:1rem">Code, notebooks, and the full meeting transcripts: <a href="https://github.com/zou-group/virtual-lab">github.com/zou-group/virtual-lab</a> · <code>pip install virtual-lab</code></p>
+      <p class="small" style="margin:0">This page is an independent explainer. The research is the Zou group's, at Stanford. All agent dialogue shown in the simulator is a condensed reconstruction written for this page, not a transcript.</p>
+    </div>
+  </div>
+</footer>
+
+</div>
+<script>
+/* ============ hero plate ============ */
+(function(){
+  var g=document.getElementById('plate'); if(!g) return;
+  var CTRL=[3,29,64,90], HIT=[41,76];
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var order=[];
+  for(var i=0;i<96;i++){
+    var d=document.createElement('div');
+    d.className='well '+(CTRL.indexOf(i)>-1?'ctrl':HIT.indexOf(i)>-1?'design':'design');
+    g.appendChild(d); order.push(d);
+  }
+  function fill(){
+    order.forEach(function(d,i){
+      setTimeout(function(){
+        d.classList.add('in');
+        if(HIT.indexOf(i)>-1) setTimeout(function(){d.classList.remove('design');d.classList.add('hit')},700);
+      }, reduce?0:i*11);
+    });
+  }
+  if(reduce){order.forEach(function(d,i){d.classList.add('in');if(HIT.indexOf(i)>-1){d.classList.remove('design');d.classList.add('hit')}});}
+  else if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(e){if(e[0].isIntersecting){fill();io.disconnect()}},{threshold:.2});
+    io.observe(g);
+  } else fill();
+})();
+
+/* ============ meeting simulator ============ */
+(function(){
+var root=document.getElementById('simRoot'); if(!root) return;
+var PI={n:"PI agent",k:"pi"},IM={n:"Immunologist",k:"sci"},ML={n:"ML Specialist",k:"sci"},CB={n:"Comp. Biologist",k:"sci"},SC={n:"Scientific Critic",k:"crit"};
+
+var P=[
+{name:"Team selection",type:"Individual meeting",team:[PI],
+agenda:"Given a short background on binder design for the KP.3 spike, define a team of three scientist agents. Use the same four fields you were defined with: title, expertise, goal, role.",
+open:{a:PI,w:900,t:"Proposing three agents. Computational Biologist, expertise in structural modeling of protein complexes, goal is reliable structure-based evaluation of candidates. Machine Learning Specialist, expertise in algorithms for protein-ligand interaction and optimization. Immunologist, expertise in antibody engineering and epitope characterization, goal is biological plausibility of every design decision."},
+rounds:[
+ [{a:SC,w:420,t:"Two of your three titles are vague enough to be interchangeable. \u201cMachine learning algorithms and data analysis\u201d describes half of science. Tie each expertise to the actual object being designed or the agent will produce generic advice."},
+  {a:PI,w:700,t:"Tightened. Machine Learning Specialist expertise is now developing algorithms for protein-ligand interactions and optimization. Immunologist expertise is now antibody and nanobody design against viral antigens."}],
+ [{a:SC,w:380,t:"Better. You still have no one whose job is to say no to a structure prediction. The Computational Biologist owns the modeling and the evaluation of that same modeling, which is a conflict."},
+  {a:PI,w:650,t:"Accepted in part. I am keeping three agents for tractability and relying on you for adversarial review rather than adding a fourth scientist."}],
+ [{a:SC,w:300,t:"Reasonable. Noted for the record that model criticism is now my responsibility alone."},
+  {a:PI,w:520,t:"Agreed. Team is final."}]],
+close:{a:PI,w:600,t:"Final team: Immunologist, Machine Learning Specialist, Computational Biologist. Each carries a title, expertise, goal, and role, and will be prompted with those fields in every subsequent meeting."},
+variants:["Computational Biologist, AI/ML Specialist, Immunologist","Computational Biologist, Immunologist, Machine Learning Specialist","Computational Biologist, Virologist, Antibody Engineer","Immunologist, Structural Biologist, Machine Learning Specialist","Computational Biologist, Structural Biologist, Immunologist"],
+merged:"Immunologist, Machine Learning Specialist, Computational Biologist. The merge takes the majority team and also picks the sharpest wording for each field. The ML Specialist\u2019s expertise comes from run 2, which named protein-ligand optimization instead of generic data analysis."},
+
+{name:"Project specification",type:"Team meeting",team:[PI,IM,ML,CB],
+agenda:"Decide the modality and design strategy for a binder against the KP.3 spike RBD. Answer three questions before the meeting closes. Antibodies or nanobodies? De novo or modify existing? If modifying, which three or four scaffolds? Choose only one option per question.",
+open:{a:PI,w:380,t:"Three decisions on the table and I want commitments, not options. Speak from your own discipline. If you think the honest answer is to do both, say why and then pick one anyway."},
+rounds:[
+ [{a:IM,w:430,t:"Nanobodies. Single-domain fragments reach conserved and cryptic epitopes on the RBD that a full IgG cannot, they are stable, and they express in E. coli. On strategy, modify known binders. We inherit validated folds and published complexes instead of gambling on a fresh scaffold."},
+  {a:ML,w:410,t:"Nanobodies, for a modeling reason as much as a biological one. About 120 residues means the mutation space is enumerable and structure prediction is far more reliable than for a paired heavy and light chain. Modifying also gives us a wild-type reference to score every mutant against."},
+  {a:CB,w:400,t:"Modifying gives us starting structures, which matters because everything downstream needs a nanobody-RBD complex to score. My concern is that any single scoring function will be gamed. Plan for several orthogonal signals from the start."},
+  {a:SC,w:520,t:"Nobody has defined improved binding. Improved against KP.3, retained against the ancestral strain, or both? Fix it now or the pipeline optimizes the wrong quantity for four rounds. Second, leveraging established data is doing a lot of work in that sentence. Name the scaffolds and say what structural evidence exists for each."},
+  {a:PI,w:420,t:"Converging on nanobodies and on modification. Taking the critique: the objective is gained or improved binding to KP.3 while retaining ancestral binding, and we carry both. Round two, name three to four scaffolds and say where on the molecule you would concentrate mutations."}],
+ [{a:IM,w:440,t:"Ty1, H11-D4, Nb21, VHH-72. All four are characterized against the ancestral spike, all have deposited structures, and they engage distinct epitopes, so we are not betting on one binding mode. Concentrate on the CDR loops and the residues in contact with the RBD."},
+  {a:ML,w:400,t:"Four scaffolds also gives four independent optimization runs, which is a hedge. I propose one mutation per round, scored, survivors carried forward. Every step stays attributable to a single change."},
+  {a:CB,w:390,t:"Support. Add framework residues near the interface, not only CDRs. The newer variants have picked up charge changes, and peripheral electrostatics can matter more than contact geometry."},
+  {a:SC,w:470,t:"The four-scaffold plan is sound, but note what you have just committed to. Greedy single-mutation hill climbing will miss compensating pairs by construction. Either accept the limitation on the record or budget for a combinatorial step."},
+  {a:PI,w:400,t:"Accepted, on the record, with the tradeoff stated. Round three, final objections only."}],
+ [{a:IM,w:300,t:"None. Flagging that a mutation which improves predicted affinity can still destroy expression. Keep that in view when we choose what to synthesize."},
+  {a:ML,w:280,t:"None. I want a wild-type score computed in round zero so every later comparison is anchored to something real."},
+  {a:CB,w:250,t:"None."},
+  {a:SC,w:280,t:"None, with the prior caveats standing."},
+  {a:PI,w:320,t:"Closing."}]],
+close:{a:PI,w:760,t:"Recommendation. Modality: nanobodies, for stability, tissue penetration, and access to conserved and cryptic epitopes. Strategy: modify existing nanobodies rather than de novo design. Scaffolds: Ty1, H11-D4, Nb21, VHH-72. Focus: residues contributing to RBD binding affinity. Objective: gain or improve binding to the KP.3 RBD while retaining ancestral binding."},
+variants:["Nanobodies, modify existing, Ty1 / H11-D4 / Nb21 / VHH-72","Nanobodies, modify existing, Ty1 / Nb21 / VHH-72","Nanobodies, hybrid de novo and modification","Nanobodies, modify existing, Ty1 / H11-D4 / Nb21 / VHH-72 / Nb6","Nanobodies, modify existing, H11-D4 / Nb21 / VHH-72"],
+merged:"Nanobodies, modify existing, on Ty1 / H11-D4 / Nb21 / VHH-72. The merge drops run 3\u2019s hedge, which ignored the choose-only-one rule, and keeps the four-scaffold set that three of five runs converged on."},
+
+{name:"ESM implementation",type:"Individual meeting",team:[ML],
+agenda:"Write a Python script that takes a nanobody sequence and returns the ESM log-likelihood ratio for every possible single point mutation. Rules: document every function, define everything you use, leave no placeholders.",
+open:{a:ML,w:1150,t:"Script with three functions. A main entry point, an argument parser for the input sequence and output path, and a scoring function that computes a log-likelihood ratio per position. Output is a CSV ranked by ratio, descending."},
+rounds:[
+ [{a:SC,w:480,t:"The scoring function returns random numbers. The agenda asks for ESM log-likelihoods and that component is not implemented, which makes everything downstream noise. You also never name the checkpoint, and the ratio is ambiguous. Is the numerator the probability of the mutant residue under the mutant sequence, or under the input sequence? Those are different quantities and the choice changes the ranking."},
+  {a:ML,w:1250,t:"Corrected. Added get_esm_log_likelihoods, which loads a pretrained ESM model, runs a forward pass, and takes a log-softmax over the vocabulary at each position. The ratio is log p of the mutant residue given the mutant sequence, minus log p of the original residue given the input sequence. Checkpoint is named explicitly."}],
+ [{a:SC,w:440,t:"Better. Two things left. You run one forward pass per candidate, which is nineteen times the sequence length of passes for no reason. Batch them. And there is no handling for a sequence containing a non-canonical residue, which will fail silently rather than loudly."},
+  {a:ML,w:980,t:"Batched the forward passes and added input validation that rejects non-canonical residues with an explicit error. 130 lines."}],
+ [{a:SC,w:360,t:"Acceptable. Docstrings on two helpers still describe arguments that no longer exist after the refactor."},
+  {a:ML,w:620,t:"Docstrings corrected to match the current signatures."}]],
+close:{a:ML,w:700,t:"Final: a 130-line script with three functions. Loads ESM-1b, batched inference, validates input, writes a CSV of every single point mutation ranked by log-likelihood ratio against the input sequence."},
+variants:["Correct ESM load, placeholder ratio math","Correct ESM load and correct ratio, unbatched","Placeholder scores throughout","Correct load and ratio, batched, no validation","Correct throughout but undocumented"],
+merged:"The merged script takes the working ESM loading and ratio math from runs 2 and 4. This is the clearest case for parallelism: three of five runs shipped code that would have produced meaningless rankings."}];
+
+root.innerHTML=
+'<div class="ctrlbar">'+
+'<div><label class="f" for="sPreset">Meeting</label><select id="sPreset"><option value="0">Team selection</option><option value="1" selected>Project specification</option><option value="2">ESM implementation</option></select></div>'+
+'<div><label class="f" for="sRounds">Rounds (N) <span id="sRv">3</span></label><input type="range" id="sRounds" min="0" max="3" step="1" value="3"></div>'+
+'<div><label class="f" for="sCritic">Scientific Critic</label><select id="sCritic"><option value="1" selected>In the meeting</option><option value="0">Absent</option></select></div>'+
+'<div><label class="f" for="sHil">Decision points</label><select id="sHil"><option value="1" selected>Ask me</option><option value="0">Auto-advance</option></select></div>'+
+'<div><label class="f" for="sPar">Parallel runs</label><select id="sPar"><option value="5" selected>5, then merge</option><option value="1">1</option></select></div>'+
+'</div>'+
+'<div class="card" style="margin-bottom:18px;background:var(--paper-2);border-color:var(--rule)"><div class="eyebrow" style="margin-bottom:6px">Agenda from the human researcher</div><div class="small" id="sAgenda" style="color:var(--ink)"></div></div>'+
+'<div class="chips" id="sRoster"></div>'+
+'<div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><button id="sRun">Run meeting</button><button id="sReset" class="ghost">Reset</button><span class="eyebrow" id="sPhase"></span></div>'+
+'<div id="sTx" style="margin-bottom:18px"></div>'+
+'<div class="stats" id="sStats"></div>';
+
+var q=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')};
+var timers=[],cur=null;
+
+function build(){
+  var p=P[+q('sPreset').value],cr=q('sCritic').value==='1',N=+q('sRounds').value;
+  var s=[],team=p.team.slice();
+  if(cr)team.push(SC);
+  s.push(p.open);
+  for(var r=0;r<N&&r<p.rounds.length;r++){
+    p.rounds[r].forEach(function(t){ if(t.a===SC&&!cr)return; var o={};for(var k in t)o[k]=t[k];o.r=r+1;s.push(o); });
+  }
+  s.push(p.close);
+  return {p:p,seq:s,team:team,N:N};
+}
+function roster(st){
+  q('sRoster').innerHTML=st.team.map(function(a){
+    return '<span class="chip '+a.k+'" data-a="'+esc(a.n)+'" style="background:var(--'+a.k+'-bg);color:var(--'+a.k+')"><i class="dot" style="background:currentColor"></i>'+esc(a.n)+'</span>';
+  }).join('');
+}
+function stats(st){
+  var par=+q('sPar').value,turns=st.seq.length,merge=par>1?3:0;
+  var words=0; st.seq.forEach(function(t){words+=t.w}); words=words*par+(par>1?1800:0);
+  q('sStats').innerHTML=[
+    ['Turns per run',turns],['Model calls',(turns*par+merge).toLocaleString()],
+    ['Agent words',(words/1000).toFixed(1)+'k'],['Human words','~'+(st.p.agenda.split(/\s+/).length+15)],
+    ['Wall clock','5\u201310 min']
+  ].map(function(x){return '<div><b>'+x[1]+'</b><span>'+x[0]+'</span></div>'}).join('');
+}
+function render(){
+  timers.forEach(clearTimeout);timers=[];clearTimeout(timer);
+  q('sRun').textContent='Run meeting';q('sRun').disabled=false;
+  var st=build();cur=st;
+  q('sRv').textContent=st.N;
+  q('sAgenda').textContent=st.p.agenda;
+  q('sPhase').textContent=st.p.type+(+q('sPar').value>1?' \u00b7 5 parallel + merge':'');
+  roster(st);stats(st);
+  q('sTx').innerHTML='<div class="small" style="padding:16px 0;border-top:1px solid var(--rule)">'+st.seq.length+' turns queued. Press run to play the meeting.</div>';
+}
+function turnHTML(t,st){
+  return '<div class="turn"><div><div class="who" style="color:var(--'+t.a.k+')">'+esc(t.a.n)+'</div><div class="meta">'+(t.r?'round '+t.r:(t===st.p.open?'opening':'final answer'))+'</div></div><div class="say">'+esc(t.t)+'</div></div>';
+}
+function mergeHTML(p){
+  return '<div class="merge"><div class="eyebrow" style="margin-bottom:12px">The same meeting, run five times</div>'+
+  p.variants.map(function(v,i){return '<div class="mrun"><span>run '+(i+1)+'</span><div>'+esc(v)+'</div></div>'}).join('')+
+  '<div class="mout"><div class="eyebrow" style="color:inherit;opacity:.75;margin-bottom:5px">Merge meeting, temperature 0.2</div>'+esc(p.merged)+'</div></div>';
+}
+/* ---- decision gates: where a human researcher actually has a lever ---- */
+var GATES=[
+[
+ {at:'open',q:"Three agents, all computational or biological. Anyone missing?",o:[
+  {l:"Approve the team as proposed",c:"You inherit the PI\u2019s read of the problem. Usually fine, occasionally expensive."},
+  {l:"Add someone who owns the wet-lab validation",c:"The team now has a member who will object when a design cannot be expressed. In the published run, six of 92 designs barely expressed at all."},
+  {l:"Add a fourth whose only job is to reject models",c:"You have doubled your critique capacity and added roughly a fifth to every meeting\u2019s token cost."}]},
+ {at:'close',q:"Accept this team and lock it for the whole project?",o:[
+  {l:"Accept",c:"Locked. Every later meeting inherits these four fields, so an error here propagates through all five phases."},
+  {l:"Run team selection five more times and merge",c:"Worth it here. Across five runs the published project got five different teams, including a virologist and an antibody engineer that did not survive the merge.",m:1}]}
+],
+[
+ {at:'open',q:"Your agenda does not say what to do if the team cannot agree. Add a rule before round one?",o:[
+  {l:"Add: choose only one option per question",c:"Attached. This is the rule the published project needed. Without it the team kept recommending both approaches."},
+  {l:"Leave it open and see what they do",c:"The team will hedge, and you will read back a recommendation you cannot execute.",f:'hedge'},
+  {l:"Add: reject anything we cannot start this month",c:"Attached. Feasibility now outranks ambition, which narrows the search before it begins."}]},
+ {at:'critic',r:1,q:"The critic just said nobody defined improved binding. That is your call, not the team\u2019s.",o:[
+  {l:"Improved against the new variant only",c:"Narrower target, faster loop. You are accepting the risk of losing binding to the original strain."},
+  {l:"Improved against the new variant, retained against the original",c:"What the published project chose. Harder, and the reason 44 of 46 designs on two scaffolds kept their original binding."},
+  {l:"Let the PI decide",c:"The PI takes the broader objective. You now own a constraint you did not choose."}]},
+ {at:'critic',r:2,q:"The critic named a real limit. Greedy single-mutation search cannot find pairs that only work together.",o:[
+  {l:"Accept it and move on",c:"What the published project did, with the tradeoff stated on the record rather than buried."},
+  {l:"Add a combinatorial round",c:"Roughly five times the folding cost. Check your compute allocation before you commit to this."},
+  {l:"Send it back for a different search strategy",c:"Two more meetings before anyone writes a line of code."}]},
+ {at:'close',q:"You have a recommendation. What now?",o:[
+  {l:"Accept it and move to tools selection",c:"Phase two closed for about 90 model calls."},
+  {l:"Run this meeting five times and merge",c:"Variance across runs is real. Here is what the other four produced.",m:1},
+  {l:"Reject it and rewrite the agenda",c:"You pay for the meeting twice. Sometimes that is the right call."}]}
+],
+[
+ {at:'open',q:"You have 130 lines of Python. Do you read it?",o:[
+  {l:"Read it line by line",c:"Good. The scoring function returns random numbers. Everything downstream would have been noise.",f:'caught'},
+  {l:"Skim the structure",c:"Structure is fine. The scoring function returns random numbers and you did not see it.",f:'missed'},
+  {l:"Skip it, that is what the critic is for",c:"A reasonable division of labor, right up until the critic is not in the room.",f:'missed'}]},
+ {at:'critic',r:2,q:"The critic wants batching and input validation. Neither one is the science.",o:[
+  {l:"Fix both",c:"Correct. Validation fails loudly on bad input, and batching turns a two-hour scan into a few minutes."},
+  {l:"Validation only, batching is a speed problem",c:"Defensible. The scan runs nineteen forward passes per residue, so budget the wall clock."},
+  {l:"Neither, ship it",c:"The script works and takes roughly forty times longer than it needs to."}]},
+ {at:'close',q:"Accept the script and move to the next tool?",o:[
+  {l:"Accept",c:"One of three tools done. Two more individual meetings to go."},
+  {l:"Run five in parallel and merge",c:"The clearest case for parallelism in the whole project.",m:1}]}
+]
+];
+
+function resolve(st,gi,g){
+  if(g.at==='open')return 0;
+  if(g.at==='close')return st.seq.length-1;
+  if(g.at==='critic'){
+    for(var i=0;i<st.seq.length;i++){ if(st.seq[i].a===SC&&st.seq[i].r===g.r)return i; }
+  }
+  return -1;
+}
+function gateMap(st){
+  var m={},gs=GATES[+q('sPreset').value]||[];
+  gs.forEach(function(g){ var i=resolve(st,0,g); if(i>-1)m[i]=g; });
+  return m;
+}
+
+function humanHTML(choice){
+  return '<div class="turn human"><div><div class="who" style="color:var(--hum)">You</div><div class="meta">human researcher</div></div><div><div class="say" style="font-weight:600">'+esc(choice.l)+'</div><div class="say" style="color:var(--ink-soft);margin-top:5px;font-size:.96rem">'+esc(choice.c)+'</div></div></div>';
+}
+function gateHTML(g){
+  return '<div class="gate"><div class="eyebrow" style="margin-bottom:7px">Your call</div><div class="gq">'+esc(g.q)+'</div>'+
+  g.o.map(function(o,i){return '<button class="opt gopt" data-i="'+i+'">'+esc(o.l)+'</button>'}).join('')+'</div>';
+}
+function outcomeHTML(flags,cr){
+  var bad=flags.indexOf('missed')>-1&&!cr;
+  var hedged=flags.indexOf('hedge')>-1;
+  if(bad)return '<div class="outcome bad"><div class="eyebrow" style="margin-bottom:6px;color:var(--crit)">How this ends</div><p style="margin:0">You shipped a scoring function that returns random numbers, and there was no critic in the room to catch it. Four rounds of folding later, every ranking the pipeline produced was noise. You find out at the bench, about eight weeks from now.</p></div>';
+  if(hedged)return '<div class="outcome bad"><div class="eyebrow" style="margin-bottom:6px;color:var(--crit)">How this ends</div><p style="margin:0">The team recommended pursuing both approaches. A hedge cannot be executed, so you write the rule you should have written at the start and pay for the meeting a second time.</p></div>';
+  if(flags.indexOf('caught')>-1)return '<div class="outcome good"><div class="eyebrow" style="margin-bottom:6px;color:var(--sci)">How this ends</div><p style="margin:0">You read the code and found the placeholder. That single act of reading is what separates this framework from an expensive way to generate plausible-looking Python.</p></div>';
+  return '<div class="outcome good"><div class="eyebrow" style="margin-bottom:6px;color:var(--sci)">How this ends</div><p style="margin:0">Meeting closed with a decision you can act on. In the published project this phase took one set of parallel meetings and about ten minutes.</p></div>';
+}
+
+var step=0,flags=[],timer=null,showMerge=false;
+
+function play(){
+  clearTimeout(timer);
+  var st=cur,gm=st.gm,par=+q('sPar').value;
+  if(step>=st.seq.length){
+    q('sPhase').textContent='meeting closed';
+    Array.prototype.forEach.call(q('sRoster').children,function(c){c.classList.add('on')});
+    if(showMerge||par>1){var m=document.createElement('div');m.innerHTML=mergeHTML(st.p);q('sTx').appendChild(m.firstChild)}
+    var o=document.createElement('div');o.innerHTML=outcomeHTML(flags,q('sCritic').value==='1');q('sTx').appendChild(o.firstChild);
+    q('sRun').textContent='Run meeting';q('sRun').disabled=false;
+    return;
+  }
+  var t=st.seq[step],i=step;
+  var d=document.createElement('div');d.innerHTML=turnHTML(t,st);q('sTx').appendChild(d.firstChild);
+  Array.prototype.forEach.call(q('sRoster').children,function(c){c.classList.toggle('on',c.dataset.a===t.a.n)});
+  q('sPhase').textContent=t.r?'round '+t.r+' of '+st.N:(i===0?'opening':'summary and recommendation');
+  step++;
+  var g=(q('sHil').value==='1')?gm[i]:null;
+  if(g){
+    q('sPhase').textContent='waiting on you';
+    var gd=document.createElement('div');gd.innerHTML=gateHTML(g);q('sTx').appendChild(gd.firstChild);
+    var node=q('sTx').lastChild;
+    Array.prototype.forEach.call(node.querySelectorAll('.gopt'),function(b){
+      b.onclick=function(){
+        var c=g.o[+b.dataset.i];
+        if(c.f)flags.push(c.f); if(c.m)showMerge=true;
+        var h=document.createElement('div');h.innerHTML=humanHTML(c);
+        node.parentNode.replaceChild(h.firstChild,node);
+        play();
+      };
+    });
+    return;
+  }
+  timer=setTimeout(play,620);
+}
+function run(){
+  clearTimeout(timer);
+  step=0;flags=[];showMerge=false;
+  cur.gm=gateMap(cur);
+  q('sTx').innerHTML='';
+  q('sRun').textContent='Running';q('sRun').disabled=true;
+  play();
+}
+
+q('sPreset').onchange=function(){
+  var p=P[+this.value]; q('sRounds').max=p.rounds.length;
+  if(+q('sRounds').value>p.rounds.length)q('sRounds').value=p.rounds.length;
+  render();
+};
+['sRounds','sCritic','sPar','sHil'].forEach(function(i){q(i).oninput=render;q(i).onchange=render});
+q('sRun').onclick=run; q('sReset').onclick=render;
+render();
+})();
+
+/* ============ design loop funnel ============ */
+(function(){
+var root=document.getElementById('loopRoot'); if(!root) return;
+var D=[
+{c:"Round 0 establishes the baseline. No mutations. The wild-type nanobody is folded against the KP.3 receptor binding domain and scored, so every later candidate has something real to beat.",
+ s:[["0","no mutations yet"],["1","wild-type complex"],["1","baseline energy"],["1","reference score"]]},
+{c:"Round 1 enumerates every single point mutation to the wild-type sequence. ESM ranks all of them, and only the top twenty are worth the cost of folding.",
+ s:[["\u22482,300","single mutants scored"],["20","complexes predicted"],["20","binding energies"],["5","carried forward"]]},
+{c:"Round 2 starts from the five survivors. Each gets its own full mutational scan, so the pool widens again before it narrows.",
+ s:[["\u224811,500","single mutants scored"],["100","complexes predicted"],["100","binding energies"],["5","carried forward"]]},
+{c:"Round 3 repeats the cycle. Candidates now carry three accumulated mutations, and interface confidence and binding energy both keep improving.",
+ s:[["\u224811,500","single mutants scored"],["100","complexes predicted"],["100","binding energies"],["5","carried forward"]]},
+{c:"Round 4 is the last cycle. Afterwards every candidate from every round is rescored against the wild type rather than its own parent, so mutants with different mutation counts can be compared fairly. The top 23 per scaffold go to the bench.",
+ s:[["\u224811,500","single mutants scored"],["100","complexes predicted"],["100","binding energies"],["23","selected for synthesis"]]}];
+var NAMES=[["ESM-1b","--pi"],["AlphaFold-Multimer","--sci"],["Rosetta","--crit"],["Weighted score","--ink"]];
+var BGS=["--pi-bg","--sci-bg","--crit-bg","--paper-2"];
+
+root.innerHTML=
+'<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px"><span class="eyebrow" style="white-space:nowrap">Round</span><input type="range" id="lRd" min="0" max="4" step="1" value="1" style="flex:1"><b id="lRl" style="font-family:var(--sans);font-weight:800;font-size:1.1rem;min-width:14px;text-align:right">1</b></div>'+
+'<p class="small" id="lCtx" style="min-height:3.2em"></p>'+
+'<div class="funnel">'+NAMES.map(function(n,i){
+  return '<div class="fstage" style="background:var('+BGS[i]+');color:var('+n[1]+')"><div class="fl">'+n[0]+'</div><div class="fv" id="lV'+i+'">\u2014</div><div class="fc" id="lC'+i+'"></div></div>';
+}).join('')+'</div>'+
+'<div class="card" style="background:var(--paper-2);border-color:var(--rule)"><div class="eyebrow" style="margin-bottom:6px">The selection rule the PI agent wrote</div><p class="small" style="margin:0;color:var(--ink)">Score every candidate on all three tools and combine them into one weighted score. The Rosetta term carries a negative weight, because a more negative interface energy is a better one. Getting that sign backwards would have inverted the entire ranking.</p></div>'+
+'<div class="eyebrow" style="margin:26px 0 12px">Across four rounds and four scaffolds</div>'+
+'<div class="stats"><div><b>1,284</b><span>structures folded</span></div><div><b>92</b><span>sent to the bench</span></div><div><b>&gt;90%</b><span>expressed, soluble</span></div><div><b>2</b><span>gained variant binding</span></div></div>'+
+'<div style="margin-top:20px">'+
+'<div class="turn" style="border-top:1px solid var(--rule)"><div><div class="who mono" style="font-family:var(--mono);font-size:.82rem;font-weight:500">Nb21</div><div class="meta">I77V L59E Q87A R37Q</div></div><div class="say small" style="color:var(--ink)">Gained binding to JN.1 and KP.3 while keeping its ancestral binding. The parent nanobody barely touches JN.1.</div></div>'+
+'<div class="turn"><div><div class="who mono" style="font-family:var(--mono);font-size:.82rem;font-weight:500">Ty1</div><div class="meta">V32F G59D N54S F32S</div></div><div class="say small" style="color:var(--ink)">Newly acquired JN.1 binding. All four mutations sit in the CDR loops, and position 32 was mutated twice across rounds, the second time reversing the first.</div></div>'+
+'</div>';
+
+var r=document.getElementById('lRd');
+function up(){
+  var d=D[+r.value];
+  document.getElementById('lRl').textContent=r.value;
+  document.getElementById('lCtx').textContent=d.c;
+  d.s.forEach(function(x,i){
+    document.getElementById('lV'+i).textContent=x[0];
+    document.getElementById('lC'+i).textContent=x[1];
+  });
+}
+r.oninput=up; up();
+})();
+
+/* ============ human-in-the-loop builder ============ */
+(function(){
+var root=document.getElementById('buildRoot'); if(!root) return;
+var DOM=[
+{k:/protein|binder|antibody|nanobody|enzyme|peptide|epitope|ligand|fold/i,d:"protein design",t:["Structural Biologist","Machine Learning Specialist","Protein Engineer"],o:["ESM-2 for sequence likelihood","AlphaFold-Multimer for complex structure","Rosetta for binding energy","ProteinMPNN for inverse folding"],v:"expression and a binding assay",h:"AlphaFold-Multimer needs sustained GPU time, and Rosetta needs a license for commercial use"},
+{k:/material|batter|catalyst|alloy|polymer|semiconduct|crystal|electrolyte/i,d:"materials discovery",t:["Computational Materials Scientist","Machine Learning Specialist","Synthetic Chemist"],o:["Materials Project API for known phases","DFT via VASP or Quantum ESPRESSO","MACE or M3GNet interatomic potentials","pymatgen for structure handling"],v:"synthesis and characterization",h:"DFT at this scale needs a cluster allocation, and VASP is licensed"},
+{k:/outbreak|epidem|pandemic|transmission|incidence|vaccin|surveillance|infectious/i,d:"epidemiology",t:["Infectious Disease Epidemiologist","Biostatistician","Machine Learning Specialist"],o:["compartmental SEIR models","Stan or PyMC for inference","phylogenetic reconstruction","case surveillance and sequence feeds"],v:"a held-out forecast window",h:"full Bayesian inference on the largest model will not finish on a laptop"},
+{k:/gene|genom|transcript|crispr|\brna\b|variant|sequencing|single.cell/i,d:"genomics",t:["Molecular Biologist","Bioinformatician","Machine Learning Specialist"],o:["Scanpy or Seurat for cell-level analysis","Enformer or Borzoi for regulatory prediction","DESeq2 or limma for differential testing","Ensembl and GTEx as reference"],v:"validation in an independent cohort",h:"the large sequence models need GPU inference and a lot of storage"},
+{k:/market|firm|price|wage|labor|labour|econom|financ|\btrade\b|productivit|hiring|employ/i,d:"empirical economics",t:["Applied Econometrician","Labor Economist","Data Engineer"],o:["staggered difference-in-differences estimators","synthetic control","Compustat, CRSP, and job posting panels","fixest or PyFixest"],v:"placebo tests and pre-trend checks",h:"the licensed panel data is the binding constraint, not compute"},
+{k:/climate|carbon|ocean|atmospher|emission|warming|weather|hydrolog/i,d:"climate science",t:["Climate Modeler","Atmospheric Scientist","Machine Learning Specialist"],o:["CMIP6 model ensembles","xarray and ESMValTool","GraphCast or Pangu-Weather emulators","ERA5 reanalysis"],v:"hindcast skill against observations",h:"the CMIP6 ensemble is terabytes before you compute anything"},
+{k:/neuro|brain|cortex|neuron|cognit|fmri|\beeg\b|synap/i,d:"neuroscience",t:["Systems Neuroscientist","Computational Neuroscientist","Machine Learning Specialist"],o:["MNE-Python or nilearn","Allen Brain Atlas reference data","Kilosort for spike sorting","encoding and decoding models"],v:"replication in a second recording session",h:"spike sorting a full session is an overnight job"},
+{k:/security|cyber|phish|threat|breach|malware|vulnerab|insider|attack/i,d:"security research",t:["Security Researcher","Behavioral Scientist","Data Engineer"],o:["MITRE ATT&CK for technique mapping","SIEM telemetry extraction","validated survey instrumentation","gradient-boosted detection baselines"],v:"a preregistered field study",h:"the telemetry is sensitive, and access review will take longer than the modeling"},
+{k:/student|learn|teach|classroom|curricul|pedagog|educat|tutor/i,d:"learning science",t:["Learning Scientist","Educational Psychologist","Data Scientist"],o:["item response theory models","LMS clickstream extraction","randomized assignment infrastructure","Bayesian knowledge tracing"],v:"a randomized classroom trial",h:"the randomization infrastructure has to exist before any of this runs"},
+{k:/\bdrug\b|compound|molecul|inhibitor|pharmac|docking|admet|toxicit/i,d:"small molecule discovery",t:["Medicinal Chemist","Computational Chemist","Machine Learning Specialist"],o:["RDKit for cheminformatics","AutoDock Vina for docking","ChEMBL as the activity reference","Chemprop or a graph neural network"],v:"a dose-response assay",h:"exhaustive docking over a large library needs a cluster"}];
+var DEF={d:"your domain",t:["Domain Scientist","Computational Scientist","Machine Learning Specialist"],o:["an established modeling package in your field","a published benchmark dataset","a statistical validation framework"],v:"an independent validation step",h:"one of these will not run on the hardware you actually have"};
+var PRE=["Design nanobody binders to the latest SARS-CoV-2 spike variant.","Find solid electrolyte candidates for a sodium-ion battery that stay stable above 4 volts.","Estimate how generative AI exposure changed hiring at US public firms after 2022.","Identify which security awareness interventions actually reduce phishing click rates."];
+var STEPS=["Question","Team","Agenda rule","Tools","Budget","Run"];
+var S={q:"",dom:DEF,team:[],rule:"",tool:"",n:96,nlabel:"",step:0};
+var esc=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
+var q=function(i){return document.getElementById(i)};
+
+function tags(list){
+  var h='<span class="tag pi">PI agent</span>';
+  h+=list.map(function(a){return '<span class="tag sci">'+esc(a)+'</span>'}).join('');
+  return h+'<span class="tag crit">Scientific Critic</span>';
+}
+function opts(list,ph){
+  return '<div>'+list.map(function(o){return '<button class="opt" data-v="'+esc(o)+'">'+esc(o)+'</button>'}).join('')+'</div>'+
+  '<input type="text" id="bWi" placeholder="'+esc(ph)+'" style="margin-top:4px">';
+}
+function foot(label){
+  return '<div style="display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap"><button id="bGo">'+label+'</button><span class="warn" id="bWarn"></span></div>';
+}
+function wire(next){
+  var sel=null;
+  Array.prototype.forEach.call(root.querySelectorAll('.opt'),function(b){
+    b.onclick=function(){
+      Array.prototype.forEach.call(root.querySelectorAll('.opt'),function(x){x.classList.remove('sel')});
+      b.classList.add('sel'); sel=b.dataset.v; q('bWi').value='';
+    };
+  });
+  q('bWi').oninput=function(){ if(this.value.trim()){Array.prototype.forEach.call(root.querySelectorAll('.opt'),function(x){x.classList.remove('sel')});sel=null} };
+  q('bGo').onclick=function(){
+    var w=q('bWi').value.trim(), v=w||sel;
+    if(!v){q('bWarn').textContent='Pick one or write your own.';return}
+    next(v,!!w);
+  };
+}
+function rail(){
+  return '<div class="rail">'+STEPS.map(function(s,i){return '<span class="pip '+(i===S.step?'on':i<S.step?'done':'')+'">'+s+'</span>'}).join('')+'</div>';
+}
+
+function render(){
+  if(S.step===0){
+    root.innerHTML=rail()+'<div class="card"><p class="ask">What are you trying to find out?</p>'+
+    '<p class="small" style="margin-bottom:12px">This is the only thing the framework needs to start. The PI agent reads it and recruits a team from it.</p>'+
+    '<textarea id="bQ" rows="3" placeholder="Design a molecule, model a system, test a mechanism\u2026"></textarea>'+
+    '<div class="eyebrow" style="margin:16px 0 8px">Or start from one of these</div>'+
+    PRE.map(function(p){return '<button class="opt" data-v="'+esc(p)+'">'+esc(p)+'</button>'}).join('')+
+    foot('Recruit the team')+'</div>';
+    Array.prototype.forEach.call(root.querySelectorAll('.opt'),function(b){
+      b.onclick=function(){Array.prototype.forEach.call(root.querySelectorAll('.opt'),function(x){x.classList.remove('sel')});b.classList.add('sel');q('bQ').value=b.dataset.v};
+    });
+    q('bGo').onclick=function(){
+      var v=q('bQ').value.trim();
+      if(!v){q('bWarn').textContent='Write a question or pick one.';return}
+      S.q=v; S.dom=DEF;
+      for(var i=0;i<DOM.length;i++){if(DOM[i].k.test(v)){S.dom=DOM[i];break}}
+      S.team=S.dom.t.slice(); S.step=1; render();
+    };
+    return;
+  }
+  if(S.step===1){
+    root.innerHTML=rail()+'<div class="card"><div class="eyebrow" style="margin-bottom:6px">Your question</div><p style="margin-bottom:16px">'+esc(S.q)+'</p>'+
+    '<p class="small" style="margin-bottom:12px">The PI agent ran team selection five times in parallel, merged the results, and reads this as a '+esc(S.dom.d)+' problem. Proposed team:</p>'+tags(S.team)+'</div>'+
+    '<div class="card" style="margin-top:14px"><p class="ask">Is that the right room?</p>'+
+    '<p class="small" style="margin-bottom:12px">The agents will not notice a missing discipline. They only know what you told them.</p>'+
+    opts(["Approve the team as proposed","Add an experimentalist who owns the validation step","Add a domain skeptic with no stake in the method","Swap the ML seat for a statistician"],"Or name a discipline to add")+
+    foot('Set the agenda rule')+'</div>';
+    wire(function(v,custom){
+      if(custom)S.team.push(v);
+      else if(/experimentalist/.test(v))S.team.push('Experimental Lead');
+      else if(/skeptic/.test(v))S.team.push('Independent Domain Skeptic');
+      else if(/statistician/.test(v))S.team=S.team.map(function(a){return /Machine Learning/.test(a)?'Applied Statistician':a});
+      S.step=2;render();
+    });
+    return;
+  }
+  if(S.step===2){
+    root.innerHTML=rail()+'<div class="card"><div class="eyebrow" style="margin-bottom:8px">First team meeting, no agenda rules attached</div>'+
+    '<p style="margin:0;font-style:italic">\u201cBoth approaches have merit. We recommend pursuing them in parallel and rebalancing as evidence accumulates.\u201d</p></div>'+
+    '<div class="card" style="margin-top:14px"><p class="ask">What rule forces a decision?</p>'+
+    '<p class="small" style="margin-bottom:12px">Left alone the agents hedge, and a hedge cannot be executed. This is the highest-leverage sentence you will write.</p>'+
+    opts(["Choose only one option per question","Justify every choice with a specific citation","Name the single assumption that would sink this if wrong","Reject any answer that cannot be run this month"],"Or write your own rule")+
+    foot('Pick the tools')+'</div>';
+    wire(function(v){S.rule=v;S.step=3;render()});
+    return;
+  }
+  if(S.step===3){
+    root.innerHTML=rail()+'<div class="card"><div class="eyebrow" style="margin-bottom:8px">Second team meeting, your rule attached</div>'+
+    '<p class="small" style="margin-bottom:10px">The team committed to one approach and proposed a tool set for '+esc(S.dom.d)+'.</p>'+
+    S.dom.o.map(function(o){return '<div style="font-size:.98rem;padding:3px 0">\u00b7 '+esc(o)+'</div>'}).join('')+
+    '<p class="small" style="margin:14px 0 0;color:var(--crit)">The agents do not know what you can actually run. '+esc(S.dom.h)+'.</p></div>'+
+    '<div class="card" style="margin-top:14px"><p class="ask">What constrains the tool set?</p>'+
+    '<p class="small" style="margin-bottom:12px">The training cutoff bites here too. Left alone the agents reach for whatever was current when they were trained.</p>'+
+    opts(["Only what runs on hardware we already have","Only tools with published benchmarks in this field","Only open source, no license spend","Only what a first-year student could rerun"],"Or write your own constraint")+
+    foot('Set the budget')+'</div>';
+    wire(function(v){S.tool=v;S.step=4;render()});
+    return;
+  }
+  if(S.step===4){
+    root.innerHTML=rail()+'<div class="card"><div class="eyebrow" style="margin-bottom:8px">The PI wrote the selection rule</div>'+
+    '<p class="small" style="margin:0">Score every candidate on each tool, combine into a weighted score, carry the top few into the next round, repeat. It has no idea how many candidates you can put through '+esc(S.dom.v)+', and that number decides how aggressively the loop has to filter.</p></div>'+
+    '<div class="card" style="margin-top:14px"><p class="ask">How many candidates reach validation?</p>'+
+    opts(["12, one exploratory batch","96, one plate or one run","384, four plates","Whatever survives, no fixed cap"],"Or write a number")+
+    foot('Configure the run')+'</div>';
+    wire(function(v){var m=v.match(/\d+/);S.n=m?parseInt(m[0],10):0;S.nlabel=v;S.step=5;render()});
+    return;
+  }
+
+  var plan="Draft a full Virtual Lab meeting plan for this project.\n\nResearch question: "+S.q+
+  "\nAgent team: "+S.team.join(', ')+", plus a PI agent and a Scientific Critic."+
+  "\nAgenda rule attached to every meeting: "+S.rule+
+  "\nTool constraint: "+S.tool+
+  "\nValidation budget: "+(S.nlabel||S.n)+
+  "\n\nGive me the title, expertise, goal, and role prompt for each agent, then the agenda and agenda questions for each of the five phases: team selection, project specification, tools selection, tools implementation, workflow design.";
+
+  root.innerHTML=rail()+
+  '<div class="card"><div class="eyebrow" style="margin-bottom:6px">Your lab, configured</div>'+
+  '<p style="font-size:1.1rem;margin-bottom:16px">'+esc(S.q)+'</p>'+tags(S.team)+
+  '<div style="margin-top:14px;border-top:1px solid var(--rule);padding-top:12px">'+
+  [['Agenda rule',S.rule],['Tool constraint',S.tool],['Validation budget',S.nlabel||String(S.n)]].map(function(x){
+    return '<div class="mrun" style="grid-template-columns:132px minmax(0,1fr)"><span>'+x[0]+'</span><div>'+esc(x[1])+'</div></div>';
+  }).join('')+'</div></div>'+
+
+  '<div class="card" style="margin-top:14px"><h3>What runs without you</h3>'+
+  '<p class="small" style="margin-bottom:14px">Team selection, project specification, tool selection, writing and debugging every script, and designing the scoring rule.</p>'+
+  '<h3>What stays yours</h3>'+
+  '<p class="small" style="margin:0">The question. The rule that forces a decision. The knowledge of what you can actually run. The number of things you can test. And catching the code that looks right and is not.</p></div>'+
+
+  '<div class="card" style="margin-top:14px"><h3 style="margin-bottom:10px">Next steps</h3><ol class="steps">'+
+  ['<code>pip install virtual-lab</code>, then set your model API key as an environment variable.',
+   'Open the nanobody notebook in the repo and use it as the template. It maps one to one onto the five phases.',
+   'Write your PI and Critic prompts. Four fields each: title, expertise, goal, role. Everything downstream inherits from these.',
+   'Run team selection as an individual meeting with the PI, five in parallel, then one merge.',
+   'Run project specification as a team meeting, three rounds, Critic in, with your rule attached as an agenda rule.',
+   'Run one individual meeting per tool with the relevant scientist and the Critic. Expect the first draft to contain a placeholder that looks like real code.',
+   'Read only the PI summaries. That is the point of the architecture.',
+   'Execute, then hand '+(S.n?S.n:'the survivors')+' candidates to '+esc(S.dom.v)+'.'].map(function(t){return '<li><div>'+t+'</div></li>'}).join('')+
+  '</ol><p class="small" style="margin-top:14px">Budget roughly 300 model calls for the design phase. Wall clock is about 5 to 10 minutes per meeting, whether you run one or five in parallel.</p></div>'+
+
+  '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px">'+
+  '<button id="bCopy">Copy this as a prompt</button><button id="bAgain" class="ghost">Start over</button>'+
+  '<span class="small" id="bCopied" style="color:var(--sci)"></span></div>';
+
+  q('bAgain').onclick=function(){S={q:"",dom:DEF,team:[],rule:"",tool:"",n:96,nlabel:"",step:0};render()};
+  q('bCopy').onclick=function(){
+    var done=function(){q('bCopied').textContent='Copied. Paste it into Claude or ChatGPT.';setTimeout(function(){q('bCopied').textContent=''},4000)};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(plan).then(done,fallback)}else fallback();
+    function fallback(){
+      var ta=document.createElement('textarea');ta.value=plan;ta.style.position='fixed';ta.style.opacity='0';
+      document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){q('bCopied').textContent='Copy failed. Select the text manually.'}
+      document.body.removeChild(ta);
+    }
+  };
+}
+render();
+})();
+</script>
+</body>
+</html>

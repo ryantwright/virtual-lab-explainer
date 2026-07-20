@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# macOS
+.DS_Store
+
+# Build output (only if a build step is added later)
+dist/
+
+# Playwright and screenshot verification artifacts
+test-results/
+playwright-report/
+.playwright/
+verify-shots/
