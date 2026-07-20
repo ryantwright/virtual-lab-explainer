@@ -365,3 +365,98 @@ function render(){
 }
 render();
 })();
+
+/* ============ real transcript browser ============ */
+(function(){
+var root=document.getElementById('txRoot');
+if(!root||typeof TRANSCRIPTS==='undefined') return;
+var M=TRANSCRIPTS.meetings;
+var esc=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
+var num=function(n){return n.toLocaleString();};
+
+/* ---- markdown-lite: paragraphs, fenced code, lists, headings, bold, inline code ---- */
+function inline(t){
+  t=esc(t);
+  t=t.replace(/`([^`]+)`/g,'<code>$1</code>');
+  t=t.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+  return t;
+}
+function md(src){
+  var out='',parts=String(src).split('```');
+  for(var i=0;i<parts.length;i++){
+    if(i%2===1){
+      out+='<pre><code>'+esc(parts[i].replace(/^[A-Za-z0-9_+-]*\n/,'').replace(/\n+$/,''))+'</code></pre>';
+      continue;
+    }
+    parts[i].split(/\n\s*\n/).forEach(function(b){
+      b=b.replace(/^\n+|\n+$/g,''); if(!b) return;
+      var lines=b.split('\n');
+      if(lines.length===1&&/^#{1,6}\s/.test(lines[0])){out+='<h4>'+inline(lines[0].replace(/^#{1,6}\s/,''))+'</h4>';return;}
+      if(lines.every(function(l){return /^\s*[-*]\s+/.test(l);})){
+        out+='<ul>'+lines.map(function(l){return '<li>'+inline(l.replace(/^\s*[-*]\s+/,''))+'</li>';}).join('')+'</ul>';return;
+      }
+      if(lines.every(function(l){return /^\s*\d+[.)]\s+/.test(l);})){
+        var start=parseInt(lines[0].match(/\d+/)[0],10);
+        out+='<ol start="'+start+'">'+lines.map(function(l){return '<li>'+inline(l.replace(/^\s*\d+[.)]\s+/,''))+'</li>';}).join('')+'</ol>';return;
+      }
+      out+='<p>'+lines.map(inline).join('<br>')+'</p>';
+    });
+  }
+  return out;
+}
+function preview(src){
+  var lines=String(src).split('\n'),i;
+  for(i=0;i<lines.length;i++){var l=lines[i].replace(/^[#>*\-\s`]+/,'').trim();if(l)return l.slice(0,120);}
+  return '';
+}
+
+var cur=0;
+
+function turnHTML(t){
+  var h='<details class="ttn ttn-'+t.k+'">'+
+    '<summary><span class="twho" style="color:var(--'+t.k+')">'+esc(t.who)+'</span>'+
+    '<span class="tprev">'+esc(preview(t.md))+'</span>'+
+    '<span class="tend"><span class="twc">'+num(t.w)+' words</span><span class="tchev" aria-hidden="true">▸</span></span>'+
+    '</summary><div class="tbody">'+md(t.md)+'</div></details>';
+  if(t.note){
+    h+='<div class="tnote"><span class="tnl">The human’s lever here</span>'+
+       '<span class="tng">'+esc(t.note.sim)+'</span> '+esc(t.note.lever)+'</div>';
+  }
+  return h;
+}
+
+function renderMeeting(){
+  var m=M[cur];
+  var head='<div class="thead">'+
+    '<span class="tt">'+esc(m.label)+'</span>'+
+    '<span class="tm">'+esc(m.type)+'</span>'+
+    '<span class="tm">'+m.count+' turns · '+num(m.words)+' words</span>'+
+    '<span class="tm">1 of 5 parallel runs</span>'+
+    '<a href="'+esc(m.url)+'" target="_blank" rel="noopener">view source</a>'+
+    '</div>';
+  var ctrl='<div class="tctrl"><button class="ghost" id="txExpand">Expand all</button>'+
+    '<button class="ghost" id="txCollapse">Collapse all</button></div>';
+  var turns=m.turns.map(turnHTML).join('');
+  q('txBody').innerHTML=head+ctrl+turns;
+  q('txExpand').onclick=function(){setAll(true);};
+  q('txCollapse').onclick=function(){setAll(false);};
+}
+function setAll(open){
+  Array.prototype.forEach.call(q('txBody').querySelectorAll('details.ttn'),function(d){d.open=open;});
+}
+function q(id){return document.getElementById(id);}
+
+function renderPicker(){
+  q('txPick').innerHTML=M.map(function(m,i){
+    return '<button class="tphase'+(i===cur?' on':'')+'" data-i="'+i+'" aria-pressed="'+(i===cur)+'">'+
+      '<span class="tpn">'+esc(m.phase)+'</span>'+esc(m.label)+'</button>';
+  }).join('');
+  Array.prototype.forEach.call(q('txPick').querySelectorAll('.tphase'),function(b){
+    b.onclick=function(){cur=+b.dataset.i;renderPicker();renderMeeting();};
+  });
+}
+
+root.innerHTML='<div class="tphases" id="txPick"></div><div id="txBody"></div>';
+renderPicker();
+renderMeeting();
+})();
