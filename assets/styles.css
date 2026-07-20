@@ -37,7 +37,7 @@ code,.mono{font-family:var(--mono);font-size:.86em}
 .eyebrow{font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint);font-weight:500}
 
 .row{display:grid;grid-template-columns:148px minmax(0,1fr);gap:34px;align-items:start}
-@media(max-width:820px){.row{grid-template-columns:1fr;gap:12px}}
+@media(max-width:820px){.row{grid-template-columns:minmax(0,1fr);gap:12px}}
 section{padding:64px 0;border-top:1px solid var(--rule)}
 section:first-of-type{border-top:none}
 
@@ -199,3 +199,8 @@ footer{border-top:1px solid var(--ink);padding:34px 0 60px;font-size:.92rem;colo
   .tprev{display:none}
   .tbody,.tnote{margin-left:0}
 }
+
+/* ---------- generated code output ---------- */
+.codeout{max-height:440px;overflow:auto;background:var(--paper-2);border:1px solid var(--rule);border-radius:8px}
+.codeout pre{margin:0;padding:14px 16px;font-family:var(--mono);font-size:.78rem;line-height:1.5}
+.codeout code{font-family:var(--mono)}
