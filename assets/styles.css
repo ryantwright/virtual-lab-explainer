@@ -204,3 +204,17 @@ footer{border-top:1px solid var(--ink);padding:34px 0 60px;font-size:.92rem;colo
 .codeout{max-height:440px;overflow:auto;background:var(--paper-2);border:1px solid var(--rule);border-radius:8px}
 .codeout pre{margin:0;padding:14px 16px;font-family:var(--mono);font-size:.78rem;line-height:1.5}
 .codeout code{font-family:var(--mono)}
+
+/* ---------- cost and scale model ---------- */
+.cbreakwrap{overflow-x:auto;margin-top:8px}
+.cbreak{width:100%;border-collapse:collapse;font-size:.92rem;min-width:420px}
+.cbreak th,.cbreak td{text-align:left;padding:9px 12px 9px 0;border-top:1px solid var(--rule);white-space:nowrap}
+.cbreak th{font-family:var(--mono);font-size:.64rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);font-weight:500}
+.cbreak td.n,.cbreak th.n{text-align:right;font-family:var(--mono)}
+.cbreak tr.tot td{border-top:2px solid var(--ink);font-family:var(--sans);font-weight:800}
+.cnote{font-family:var(--mono);font-size:.72rem;letter-spacing:.03em;color:var(--ink-soft);margin:14px 0 0}
+.assume{margin-top:18px;background:var(--paper-2);border:1px solid var(--rule);border-radius:10px;padding:16px 18px}
+.assume dt{font-family:var(--mono);font-size:.64rem;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-faint);margin-top:10px}
+.assume dt:first-child{margin-top:0}
+.assume dd{margin:3px 0 0;font-size:.94rem;line-height:1.5}
+.assume dl{margin:0}
