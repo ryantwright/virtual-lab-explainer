@@ -1,0 +1,36 @@
+name: Validate
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: JavaScript syntax check
+        run: |
+          node --check assets/data.js
+          node --check assets/app.js
+
+      - name: index.html references its assets
+        run: |
+          grep -q 'href="assets/styles.css"' index.html
+          grep -q 'src="assets/data.js"' index.html
+          grep -q 'src="assets/app.js"' index.html
+
+      - name: No inline style or script block remains
+        run: |
+          if grep -q '<style>' index.html; then echo "inline <style> found"; exit 1; fi
+          if grep -qE '<script>[[:space:]]*$' index.html; then echo "inline <script> found"; exit 1; fi
