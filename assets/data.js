@@ -136,3 +136,21 @@ var DEF={d:"your domain",t:["Domain Scientist","Computational Scientist","Machin
 var PRE=["Design nanobody binders to the latest SARS-CoV-2 spike variant.","Find solid electrolyte candidates for a sodium-ion battery that stay stable above 4 volts.","Estimate how generative AI exposure changed hiring at US public firms after 2022.","Identify which security awareness interventions actually reduce phishing click rates."];
 var STEPS=["Question","Team","Agenda rule","Tools","Budget","Run"];
 
+/* ---- cost and scale model. Update these constants; the page shows the pricing date. ---- */
+var COST={
+  pricing:{model:"gpt-5.2", inPerM:1.75, outPerM:14, dated:"December 30, 2025"},
+  avgOut:530,          // output tokens per call, set so the nanobody config reproduces 122,462 agent words
+  avgIn:4000,          // input tokens per call; a meeting's context accumulates, so this is a rough average
+  wordsPerToken:0.75,
+  minPerStage:7,       // wall clock per sequential meeting stage; the paper reports a few minutes each
+  published:{calls:300, words:122462},   // the design phase, as reported elsewhere on this page
+  /* The five-phase pipeline the agents run. type drives the call formula; rounds null means "use the rounds slider". */
+  pipeline:[
+    {name:"Team selection",        type:"individual", rounds:0,    parallel:true,  count:1},
+    {name:"Project specification", type:"team",       rounds:null, parallel:true,  count:1},
+    {name:"Tools selection",       type:"team",       rounds:null, parallel:true,  count:1},
+    {name:"Tools implementation",  type:"individual", rounds:null, parallel:true,  count:3},
+    {name:"Workflow design",       type:"individual", rounds:0,    parallel:false, count:1}
+  ]
+};
+

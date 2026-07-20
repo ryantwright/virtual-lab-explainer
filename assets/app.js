@@ -598,3 +598,72 @@ root.innerHTML='<div class="tphases" id="txPick"></div><div id="txBody"></div>';
 renderPicker();
 renderMeeting();
 })();
+
+/* ============ cost and scale model ============ */
+(function(){
+var root=document.getElementById('costRoot');
+if(!root||typeof COST==='undefined') return;
+var q=function(i){return document.getElementById(i);};
+var st={s:3,r:3,p:5,n:5};
+
+function meetingCalls(type,r,s){ return type==='team' ? r*(s+2)+1 : 2*r+1; }
+function fmtTok(t){ return t>=1e6 ? (t/1e6).toFixed(1)+'M' : Math.round(t/1000)+'k'; }
+function fmtWall(m){ return m<90 ? m+' min' : (m/60).toFixed(1).replace(/\.0$/,'')+' hr'; }
+
+function compute(){
+  var rows=[], calls=0, stages=0;
+  for(var i=0;i<st.n && i<COST.pipeline.length;i++){
+    var ph=COST.pipeline[i];
+    var r=(ph.rounds===null)?st.r:ph.rounds;
+    var par=ph.parallel?st.p:1;
+    var run=meetingCalls(ph.type,r,st.s);
+    var merge=par>1?meetingCalls('team',r,0):0;   // merge is a lead + critic meeting = 2*rounds + 1
+    var c=ph.count*(par*run+merge);
+    calls+=c; stages+=(par>1?2:1);
+    rows.push({name:ph.name,type:ph.type,rounds:r,runs:par,count:ph.count,calls:c});
+  }
+  var outTok=calls*COST.avgOut, inTok=calls*COST.avgIn;
+  var dollars=inTok*COST.pricing.inPerM/1e6 + outTok*COST.pricing.outPerM/1e6;
+  return {rows:rows,calls:calls,tok:outTok+inTok,dollars:dollars,words:Math.round(outTok*COST.wordsPerToken),wallMin:stages*COST.minPerStage};
+}
+
+function update(){
+  st.s=+q('cS').value; st.r=+q('cR').value; st.p=+q('cP').value; st.n=+q('cN').value;
+  q('cSv').textContent=st.s; q('cRv').textContent=st.r; q('cPv').textContent=st.p; q('cNv').textContent=st.n;
+  var d=compute();
+  q('cStats').innerHTML=[
+    ['Model calls', d.calls.toLocaleString()],
+    ['Est. tokens', fmtTok(d.tok)],
+    ['Est. cost', '$'+d.dollars.toFixed(2)],
+    ['Wall clock', '~'+fmtWall(d.wallMin)]
+  ].map(function(x){return '<div><b>'+x[1]+'</b><span>'+x[0]+'</span></div>';}).join('');
+  q('cBreak').innerHTML=
+    '<tr><th>Phase</th><th>Meeting</th><th class="n">Rounds</th><th class="n">Runs</th><th class="n">Calls</th></tr>'+
+    d.rows.map(function(x){return '<tr><td>'+x.name+(x.count>1?' ×'+x.count:'')+'</td><td>'+x.type+'</td><td class="n">'+x.rounds+'</td><td class="n">'+x.runs+(x.runs>1?'+1':'')+'</td><td class="n">'+x.calls.toLocaleString()+'</td></tr>';}).join('')+
+    '<tr class="tot"><td>Total</td><td></td><td class="n"></td><td class="n"></td><td class="n">'+d.calls.toLocaleString()+'</td></tr>';
+  q('cCompare').textContent='Published nanobody design phase: about '+COST.published.calls+' model calls and '+COST.published.words.toLocaleString()+' agent words. This estimate: '+d.calls.toLocaleString()+' calls, '+d.words.toLocaleString()+' agent words.';
+}
+
+root.innerHTML=
+  '<div class="ctrlbar">'+
+  '<div><label class="f" for="cS">Scientist agents <span id="cSv">3</span></label><input type="range" id="cS" min="1" max="6" step="1" value="3"></div>'+
+  '<div><label class="f" for="cR">Rounds per meeting <span id="cRv">3</span></label><input type="range" id="cR" min="1" max="5" step="1" value="3"></div>'+
+  '<div><label class="f" for="cP">Parallel runs <span id="cPv">5</span></label><input type="range" id="cP" min="1" max="5" step="1" value="5"></div>'+
+  '<div><label class="f" for="cN">Phases <span id="cNv">5</span></label><input type="range" id="cN" min="1" max="5" step="1" value="5"></div>'+
+  '</div>'+
+  '<div class="stats" id="cStats"></div>'+
+  '<div style="margin-top:14px"><button id="cPreset" class="ghost">Load the nanobody project</button></div>'+
+  '<div class="cbreakwrap"><table class="cbreak"><tbody id="cBreak"></tbody></table></div>'+
+  '<p class="cnote" id="cCompare"></p>'+
+  '<div class="assume"><dl>'+
+    '<dt>Model calls</dt><dd>Team meeting: one opening by the PI, then rounds × (scientists + critic + PI), which is rounds × (scientists + 2) + 1. Individual meeting: one opening, then rounds × (agent + critic), which is 2 × rounds + 1. Each parallel phase adds one merge meeting. These match the real transcripts: project specification is 16 calls at 3 scientists and 3 rounds.</dd>'+
+    '<dt>Pipeline</dt><dd>Team selection and workflow design are single-response meetings. Project specification and tools selection are team meetings. Tools implementation is three individual meetings, one per tool. Parallel runs apply to every phase except workflow design.</dd>'+
+    '<dt>Tokens</dt><dd>About '+COST.avgOut+' output and '+COST.avgIn.toLocaleString()+' input tokens per call. Output is set so the nanobody configuration reproduces the published '+COST.published.words.toLocaleString()+' agent words. Input is a rough average, since a meeting’s context grows as it runs.</dd>'+
+    '<dt>Pricing</dt><dd>'+COST.pricing.model+' at $'+COST.pricing.inPerM+' per million input tokens and $'+COST.pricing.outPerM+' per million output tokens, as of '+COST.pricing.dated+'. Update the constant in <code>data.js</code> when prices change.</dd>'+
+    '<dt>Wall clock</dt><dd>About '+COST.minPerStage+' minutes per meeting stage. Phases run in sequence; parallel runs and the per-tool meetings overlap, so only the number of stages drives the clock.</dd>'+
+  '</dl></div>';
+
+['cS','cR','cP','cN'].forEach(function(id){q(id).oninput=update;});
+q('cPreset').onclick=function(){q('cS').value=3;q('cR').value=3;q('cP').value=5;q('cN').value=5;update();};
+update();
+})();
