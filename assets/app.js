@@ -63,7 +63,7 @@ function build(){
 }
 function roster(st){
   q('sRoster').innerHTML=st.team.map(function(a){
-    return '<span class="chip '+a.k+'" data-a="'+esc(a.n)+'" style="background:var(--'+a.k+'-bg);color:var(--'+a.k+')"><i class="dot" style="background:currentColor"></i>'+esc(a.n)+'</span>';
+    return '<span class="chip '+a.k+'" data-a="'+esc(a.n)+'" style="--c:var(--'+a.k+');--cbg:var(--'+a.k+'-bg)"><i class="dot" style="background:currentColor"></i>'+esc(a.n)+'</span>';
   }).join('');
 }
 function stats(st){
@@ -185,7 +185,7 @@ render();
 var root=document.getElementById('loopRoot'); if(!root) return;
 
 root.innerHTML=
-'<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px"><span class="eyebrow" style="white-space:nowrap">Round</span><input type="range" id="lRd" min="0" max="4" step="1" value="1" style="flex:1"><b id="lRl" style="font-family:var(--sans);font-weight:800;font-size:1.1rem;min-width:14px;text-align:right">1</b></div>'+
+'<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px"><span class="eyebrow" style="white-space:nowrap">Round</span><input type="range" id="lRd" min="0" max="4" step="1" value="1" style="flex:1" aria-label="Round"><b id="lRl" style="font-family:var(--sans);font-weight:800;font-size:1.1rem;min-width:14px;text-align:right">1</b></div>'+
 '<p class="small" id="lCtx" style="min-height:3.2em"></p>'+
 '<div class="funnel">'+NAMES.map(function(n,i){
   return '<div class="fstage" style="background:var('+BGS[i]+');color:var('+n[1]+')"><div class="fl">'+n[0]+'</div><div class="fv" id="lV'+i+'">\u2014</div><div class="fc" id="lC'+i+'"></div></div>';
@@ -225,7 +225,7 @@ function tags(list){
 }
 function opts(list,ph){
   return '<div>'+list.map(function(o){return '<button class="opt" data-v="'+esc(o)+'">'+esc(o)+'</button>'}).join('')+'</div>'+
-  '<input type="text" id="bWi" placeholder="'+esc(ph)+'" style="margin-top:4px">';
+  '<input type="text" id="bWi" placeholder="'+esc(ph)+'" aria-label="'+esc(ph)+'" style="margin-top:4px">';
 }
 function foot(label){
   return '<div style="display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap"><button id="bGo">'+label+'</button><span class="warn" id="bWarn"></span></div>';
@@ -394,7 +394,7 @@ function render(){
   if(S.step===0){
     root.innerHTML=rail()+'<div class="card"><p class="ask">What are you trying to find out?</p>'+
     '<p class="small" style="margin-bottom:12px">This is the only thing the framework needs to start. The PI agent reads it and recruits a team from it.</p>'+
-    '<textarea id="bQ" rows="3" placeholder="Design a molecule, model a system, test a mechanism\u2026"></textarea>'+
+    '<textarea id="bQ" rows="3" aria-label="Research question" placeholder="Design a molecule, model a system, test a mechanism\u2026"></textarea>'+
     '<div class="eyebrow" style="margin:16px 0 8px">Or start from one of these</div>'+
     PRE.map(function(p){return '<button class="opt" data-v="'+esc(p)+'">'+esc(p)+'</button>'}).join('')+
     foot('Recruit the team')+'</div>';
@@ -484,7 +484,7 @@ function render(){
 
   '<div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Runnable Python</h3>'+
   '<p class="small" style="margin-bottom:12px">This imports <code>virtual_lab</code>, defines every agent with its four fields, and sets up the five meetings. Constructing the agents runs on import. The meetings run only when you execute the file, because they call the OpenAI API, which reads your key from the <code>OPENAI_API_KEY</code> environment variable.</p>'+
-  '<div class="codeout"><pre><code id="bCode"></code></pre></div>'+
+  '<div class="codeout" tabindex="0" role="group" aria-label="Generated Python file"><pre><code id="bCode"></code></pre></div>'+
   '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px">'+
   '<button id="bDownload">Download the Python file</button>'+
   '<button id="bAgain" class="ghost">Start over</button>'+
@@ -523,13 +523,13 @@ function md(src){
   var out='',parts=String(src).split('```');
   for(var i=0;i<parts.length;i++){
     if(i%2===1){
-      out+='<pre><code>'+esc(parts[i].replace(/^[A-Za-z0-9_+-]*\n/,'').replace(/\n+$/,''))+'</code></pre>';
+      out+='<pre tabindex="0"><code>'+esc(parts[i].replace(/^[A-Za-z0-9_+-]*\n/,'').replace(/\n+$/,''))+'</code></pre>';
       continue;
     }
     parts[i].split(/\n\s*\n/).forEach(function(b){
       b=b.replace(/^\n+|\n+$/g,''); if(!b) return;
       var lines=b.split('\n');
-      if(lines.length===1&&/^#{1,6}\s/.test(lines[0])){out+='<h4>'+inline(lines[0].replace(/^#{1,6}\s/,''))+'</h4>';return;}
+      if(lines.length===1&&/^#{1,6}\s/.test(lines[0])){out+='<p class="mdh">'+inline(lines[0].replace(/^#{1,6}\s/,''))+'</p>';return;}
       if(lines.every(function(l){return /^\s*[-*]\s+/.test(l);})){
         out+='<ul>'+lines.map(function(l){return '<li>'+inline(l.replace(/^\s*[-*]\s+/,''))+'</li>';}).join('')+'</ul>';return;
       }
@@ -653,7 +653,7 @@ root.innerHTML=
   '</div>'+
   '<div class="stats" id="cStats"></div>'+
   '<div style="margin-top:14px"><button id="cPreset" class="ghost">Load the nanobody project</button></div>'+
-  '<div class="cbreakwrap"><table class="cbreak"><tbody id="cBreak"></tbody></table></div>'+
+  '<div class="cbreakwrap" tabindex="0" role="group" aria-label="Cost breakdown by phase"><table class="cbreak"><tbody id="cBreak"></tbody></table></div>'+
   '<p class="cnote" id="cCompare"></p>'+
   '<div class="assume"><dl>'+
     '<dt>Model calls</dt><dd>Team meeting: one opening by the PI, then rounds × (scientists + critic + PI), which is rounds × (scientists + 2) + 1. Individual meeting: one opening, then rounds × (agent + critic), which is 2 × rounds + 1. Each parallel phase adds one merge meeting. These match the real transcripts: project specification is 16 calls at 3 scientists and 3 rounds.</dd>'+
