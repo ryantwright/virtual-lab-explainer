@@ -26,9 +26,11 @@ This explainer describes their work. It does not claim it.
   https://doi.org/10.1038/s41586-025-09442-9
 - Code: https://github.com/zou-group/virtual-lab
 
-The virtual-lab repository is licensed MIT, Copyright (c) 2026 Kyle Swanson. Any
-material vendored from it into this repository, such as meeting transcripts added
-in a later phase, carries that MIT notice and attribution.
+The virtual-lab repository is licensed MIT, Copyright (c) 2026 Kyle Swanson. The
+real meeting transcripts in `assets/transcripts.js` are vendored verbatim from that
+repository at commit 8a3a4fd (retrieved 2026-07-20) and carry that MIT notice and
+attribution. The file header records the source, commit, and license, and the
+transcript section of the page states them as well.
 
 ## The simulator dialogue
 
