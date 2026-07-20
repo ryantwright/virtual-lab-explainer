@@ -1,5 +1,5 @@
 :root{
-  --ink:#232D4B; --ink-soft:#59607A; --ink-faint:#8C91A2;
+  --ink:#232D4B; --ink-soft:#59607A; --ink-faint:#656A7C;
   --paper:#FAFAF8; --paper-2:#F1F1EC; --paper-3:#E8E8E1;
   --rule:#DCDCD4; --rule-strong:#B6B7AE;
   --signal:#E57200;
@@ -107,8 +107,8 @@ button.ghost:hover{background:var(--paper-2);color:var(--ink)}
 
 /* ---------- transcript ---------- */
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
-.chip{display:inline-flex;align-items:center;gap:7px;font-family:var(--sans);font-size:.82rem;font-weight:600;padding:5px 11px;border-radius:5px;opacity:.36;transition:opacity .25s}
-.chip.on{opacity:1}
+.chip{display:inline-flex;align-items:center;gap:7px;font-family:var(--sans);font-size:.82rem;font-weight:600;padding:5px 11px;border-radius:5px;color:var(--c);background:var(--paper-2);transition:background .25s}
+.chip.on{background:var(--cbg)}
 .chip .dot{width:7px;height:7px}
 .turn{display:grid;grid-template-columns:132px minmax(0,1fr);gap:20px;padding:15px 0;border-top:1px solid var(--rule)}
 @media(max-width:640px){.turn{grid-template-columns:1fr;gap:5px}}
@@ -118,6 +118,7 @@ button.ghost:hover{background:var(--paper-2);color:var(--ink)}
 .gate{border:1.5px solid var(--ink);border-radius:10px;padding:16px 18px;margin:16px 0;background:#fff}
 .gate .gq{font-family:var(--sans);font-weight:600;font-size:1.02rem;line-height:1.4;margin-bottom:12px}
 .turn.human{background:var(--hum-bg);border-radius:9px;padding:15px 17px;border-top:none;margin:14px 0;grid-template-columns:112px minmax(0,1fr)}
+.turn.human .meta{color:var(--ink-soft)}
 .outcome{border-left:3px solid var(--rule-strong);padding:12px 0 12px 18px;margin-top:22px;font-size:1rem;line-height:1.6}
 .outcome.bad{border-left-color:var(--crit)}
 .outcome.good{border-left-color:var(--sci)}
@@ -131,15 +132,15 @@ button:disabled:hover{background:#fff;color:var(--ink)}
 
 /* ---------- phases ---------- */
 .phase{display:grid;grid-template-columns:56px minmax(0,1fr);gap:22px;padding:20px 0;border-top:1px solid var(--rule)}
-.phase .n{font-family:var(--sans);font-weight:800;font-size:1.5rem;color:var(--rule-strong);letter-spacing:-0.03em;line-height:1}
+.phase .n{font-family:var(--sans);font-weight:800;font-size:1.5rem;color:var(--ink-faint);letter-spacing:-0.03em;line-height:1}
 .phase .k{font-family:var(--mono);font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);margin-top:5px}
 
 /* ---------- funnel ---------- */
 .funnel{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;margin:18px 0}
 .fstage{border-radius:9px;padding:13px 15px}
-.fstage .fl{font-family:var(--mono);font-size:.65rem;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.fstage .fl{font-family:var(--mono);font-size:.65rem;letter-spacing:.08em;text-transform:uppercase}
 .fstage .fv{font-family:var(--sans);font-weight:800;font-size:1.55rem;letter-spacing:-0.025em;line-height:1.15;margin:3px 0 1px}
-.fstage .fc{font-size:.82rem;font-family:var(--sans);opacity:.85}
+.fstage .fc{font-size:.82rem;font-family:var(--sans)}
 
 /* ---------- builder ---------- */
 .rail{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}
@@ -190,9 +191,9 @@ footer{border-top:1px solid var(--ink);padding:34px 0 60px;font-size:.92rem;colo
 .tbody pre code{background:none;padding:0;font-size:1em}
 .tbody ul,.tbody ol{margin:0 0 .8rem;padding-left:1.3rem}
 .tbody li{margin:.2rem 0;font-size:1rem;line-height:1.55}
-.tbody h4{font-family:var(--sans);font-weight:600;font-size:1rem;margin:1rem 0 .4rem}
+.tbody .mdh{font-family:var(--sans);font-weight:700;font-size:1rem;margin:1rem 0 .4rem}
 .tnote{margin:0 0 14px 152px;padding:11px 15px;background:var(--hum-bg);border-radius:8px;font-size:.94rem;line-height:1.55}
-.tnote .tnl{display:block;font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:5px}
+.tnote .tnl{display:block;font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:5px}
 .tnote .tng{font-family:var(--sans);font-weight:600}
 @media(max-width:640px){
   .ttn>summary{grid-template-columns:minmax(0,1fr) auto;gap:10px}
@@ -218,3 +219,8 @@ footer{border-top:1px solid var(--ink);padding:34px 0 60px;font-size:.92rem;colo
 .assume dt:first-child{margin-top:0}
 .assume dd{margin:3px 0 0;font-size:.94rem;line-height:1.5}
 .assume dl{margin:0}
+
+/* ---------- reduced motion: honor it everywhere, including the plate ---------- */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
