@@ -1,0 +1,367 @@
+/* The Virtual Lab explainer — behavior.
+   Content and data are in data.js, loaded before this file.
+   Four independent modules: hero plate, meeting simulator, design loop, builder. */
+
+/* ============ hero plate ============ */
+(function(){
+  var g=document.getElementById('plate'); if(!g) return;
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var order=[];
+  for(var i=0;i<96;i++){
+    var d=document.createElement('div');
+    d.className='well '+(CTRL.indexOf(i)>-1?'ctrl':HIT.indexOf(i)>-1?'design':'design');
+    g.appendChild(d); order.push(d);
+  }
+  function fill(){
+    order.forEach(function(d,i){
+      setTimeout(function(){
+        d.classList.add('in');
+        if(HIT.indexOf(i)>-1) setTimeout(function(){d.classList.remove('design');d.classList.add('hit')},700);
+      }, reduce?0:i*11);
+    });
+  }
+  if(reduce){order.forEach(function(d,i){d.classList.add('in');if(HIT.indexOf(i)>-1){d.classList.remove('design');d.classList.add('hit')}});}
+  else if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(e){if(e[0].isIntersecting){fill();io.disconnect()}},{threshold:.2});
+    io.observe(g);
+  } else fill();
+})();
+
+/* ============ meeting simulator ============ */
+(function(){
+var root=document.getElementById('simRoot'); if(!root) return;
+
+
+root.innerHTML=
+'<div class="ctrlbar">'+
+'<div><label class="f" for="sPreset">Meeting</label><select id="sPreset"><option value="0">Team selection</option><option value="1" selected>Project specification</option><option value="2">ESM implementation</option></select></div>'+
+'<div><label class="f" for="sRounds">Rounds (N) <span id="sRv">3</span></label><input type="range" id="sRounds" min="0" max="3" step="1" value="3"></div>'+
+'<div><label class="f" for="sCritic">Scientific Critic</label><select id="sCritic"><option value="1" selected>In the meeting</option><option value="0">Absent</option></select></div>'+
+'<div><label class="f" for="sHil">Decision points</label><select id="sHil"><option value="1" selected>Ask me</option><option value="0">Auto-advance</option></select></div>'+
+'<div><label class="f" for="sPar">Parallel runs</label><select id="sPar"><option value="5" selected>5, then merge</option><option value="1">1</option></select></div>'+
+'</div>'+
+'<div class="card" style="margin-bottom:18px;background:var(--paper-2);border-color:var(--rule)"><div class="eyebrow" style="margin-bottom:6px">Agenda from the human researcher</div><div class="small" id="sAgenda" style="color:var(--ink)"></div></div>'+
+'<div class="chips" id="sRoster"></div>'+
+'<div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><button id="sRun">Run meeting</button><button id="sReset" class="ghost">Reset</button><span class="eyebrow" id="sPhase"></span></div>'+
+'<div id="sTx" style="margin-bottom:18px"></div>'+
+'<div class="stats" id="sStats"></div>';
+
+var q=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')};
+var timers=[],cur=null;
+
+function build(){
+  var p=P[+q('sPreset').value],cr=q('sCritic').value==='1',N=+q('sRounds').value;
+  var s=[],team=p.team.slice();
+  if(cr)team.push(SC);
+  s.push(p.open);
+  for(var r=0;r<N&&r<p.rounds.length;r++){
+    p.rounds[r].forEach(function(t){ if(t.a===SC&&!cr)return; var o={};for(var k in t)o[k]=t[k];o.r=r+1;s.push(o); });
+  }
+  s.push(p.close);
+  return {p:p,seq:s,team:team,N:N};
+}
+function roster(st){
+  q('sRoster').innerHTML=st.team.map(function(a){
+    return '<span class="chip '+a.k+'" data-a="'+esc(a.n)+'" style="background:var(--'+a.k+'-bg);color:var(--'+a.k+')"><i class="dot" style="background:currentColor"></i>'+esc(a.n)+'</span>';
+  }).join('');
+}
+function stats(st){
+  var par=+q('sPar').value,turns=st.seq.length,merge=par>1?3:0;
+  var words=0; st.seq.forEach(function(t){words+=t.w}); words=words*par+(par>1?1800:0);
+  q('sStats').innerHTML=[
+    ['Turns per run',turns],['Model calls',(turns*par+merge).toLocaleString()],
+    ['Agent words',(words/1000).toFixed(1)+'k'],['Human words','~'+(st.p.agenda.split(/\s+/).length+15)],
+    ['Wall clock','5\u201310 min']
+  ].map(function(x){return '<div><b>'+x[1]+'</b><span>'+x[0]+'</span></div>'}).join('');
+}
+function render(){
+  timers.forEach(clearTimeout);timers=[];clearTimeout(timer);
+  q('sRun').textContent='Run meeting';q('sRun').disabled=false;
+  var st=build();cur=st;
+  q('sRv').textContent=st.N;
+  q('sAgenda').textContent=st.p.agenda;
+  q('sPhase').textContent=st.p.type+(+q('sPar').value>1?' \u00b7 5 parallel + merge':'');
+  roster(st);stats(st);
+  q('sTx').innerHTML='<div class="small" style="padding:16px 0;border-top:1px solid var(--rule)">'+st.seq.length+' turns queued. Press run to play the meeting.</div>';
+}
+function turnHTML(t,st){
+  return '<div class="turn"><div><div class="who" style="color:var(--'+t.a.k+')">'+esc(t.a.n)+'</div><div class="meta">'+(t.r?'round '+t.r:(t===st.p.open?'opening':'final answer'))+'</div></div><div class="say">'+esc(t.t)+'</div></div>';
+}
+function mergeHTML(p){
+  return '<div class="merge"><div class="eyebrow" style="margin-bottom:12px">The same meeting, run five times</div>'+
+  p.variants.map(function(v,i){return '<div class="mrun"><span>run '+(i+1)+'</span><div>'+esc(v)+'</div></div>'}).join('')+
+  '<div class="mout"><div class="eyebrow" style="color:inherit;opacity:.75;margin-bottom:5px">Merge meeting, temperature 0.2</div>'+esc(p.merged)+'</div></div>';
+}
+/* ---- decision gates: where a human researcher actually has a lever ---- */
+
+function resolve(st,gi,g){
+  if(g.at==='open')return 0;
+  if(g.at==='close')return st.seq.length-1;
+  if(g.at==='critic'){
+    for(var i=0;i<st.seq.length;i++){ if(st.seq[i].a===SC&&st.seq[i].r===g.r)return i; }
+  }
+  return -1;
+}
+function gateMap(st){
+  var m={},gs=GATES[+q('sPreset').value]||[];
+  gs.forEach(function(g){ var i=resolve(st,0,g); if(i>-1)m[i]=g; });
+  return m;
+}
+
+function humanHTML(choice){
+  return '<div class="turn human"><div><div class="who" style="color:var(--hum)">You</div><div class="meta">human researcher</div></div><div><div class="say" style="font-weight:600">'+esc(choice.l)+'</div><div class="say" style="color:var(--ink-soft);margin-top:5px;font-size:.96rem">'+esc(choice.c)+'</div></div></div>';
+}
+function gateHTML(g){
+  return '<div class="gate"><div class="eyebrow" style="margin-bottom:7px">Your call</div><div class="gq">'+esc(g.q)+'</div>'+
+  g.o.map(function(o,i){return '<button class="opt gopt" data-i="'+i+'">'+esc(o.l)+'</button>'}).join('')+'</div>';
+}
+function outcomeHTML(flags,cr){
+  var bad=flags.indexOf('missed')>-1&&!cr;
+  var hedged=flags.indexOf('hedge')>-1;
+  if(bad)return '<div class="outcome bad"><div class="eyebrow" style="margin-bottom:6px;color:var(--crit)">How this ends</div><p style="margin:0">You shipped a scoring function that returns random numbers, and there was no critic in the room to catch it. Four rounds of folding later, every ranking the pipeline produced was noise. You find out at the bench, about eight weeks from now.</p></div>';
+  if(hedged)return '<div class="outcome bad"><div class="eyebrow" style="margin-bottom:6px;color:var(--crit)">How this ends</div><p style="margin:0">The team recommended pursuing both approaches. A hedge cannot be executed, so you write the rule you should have written at the start and pay for the meeting a second time.</p></div>';
+  if(flags.indexOf('caught')>-1)return '<div class="outcome good"><div class="eyebrow" style="margin-bottom:6px;color:var(--sci)">How this ends</div><p style="margin:0">You read the code and found the placeholder. That single act of reading is what separates this framework from an expensive way to generate plausible-looking Python.</p></div>';
+  return '<div class="outcome good"><div class="eyebrow" style="margin-bottom:6px;color:var(--sci)">How this ends</div><p style="margin:0">Meeting closed with a decision you can act on. In the published project this phase took one set of parallel meetings and about ten minutes.</p></div>';
+}
+
+var step=0,flags=[],timer=null,showMerge=false;
+
+function play(){
+  clearTimeout(timer);
+  var st=cur,gm=st.gm,par=+q('sPar').value;
+  if(step>=st.seq.length){
+    q('sPhase').textContent='meeting closed';
+    Array.prototype.forEach.call(q('sRoster').children,function(c){c.classList.add('on')});
+    if(showMerge||par>1){var m=document.createElement('div');m.innerHTML=mergeHTML(st.p);q('sTx').appendChild(m.firstChild)}
+    var o=document.createElement('div');o.innerHTML=outcomeHTML(flags,q('sCritic').value==='1');q('sTx').appendChild(o.firstChild);
+    q('sRun').textContent='Run meeting';q('sRun').disabled=false;
+    return;
+  }
+  var t=st.seq[step],i=step;
+  var d=document.createElement('div');d.innerHTML=turnHTML(t,st);q('sTx').appendChild(d.firstChild);
+  Array.prototype.forEach.call(q('sRoster').children,function(c){c.classList.toggle('on',c.dataset.a===t.a.n)});
+  q('sPhase').textContent=t.r?'round '+t.r+' of '+st.N:(i===0?'opening':'summary and recommendation');
+  step++;
+  var g=(q('sHil').value==='1')?gm[i]:null;
+  if(g){
+    q('sPhase').textContent='waiting on you';
+    var gd=document.createElement('div');gd.innerHTML=gateHTML(g);q('sTx').appendChild(gd.firstChild);
+    var node=q('sTx').lastChild;
+    Array.prototype.forEach.call(node.querySelectorAll('.gopt'),function(b){
+      b.onclick=function(){
+        var c=g.o[+b.dataset.i];
+        if(c.f)flags.push(c.f); if(c.m)showMerge=true;
+        var h=document.createElement('div');h.innerHTML=humanHTML(c);
+        node.parentNode.replaceChild(h.firstChild,node);
+        play();
+      };
+    });
+    return;
+  }
+  timer=setTimeout(play,620);
+}
+function run(){
+  clearTimeout(timer);
+  step=0;flags=[];showMerge=false;
+  cur.gm=gateMap(cur);
+  q('sTx').innerHTML='';
+  q('sRun').textContent='Running';q('sRun').disabled=true;
+  play();
+}
+
+q('sPreset').onchange=function(){
+  var p=P[+this.value]; q('sRounds').max=p.rounds.length;
+  if(+q('sRounds').value>p.rounds.length)q('sRounds').value=p.rounds.length;
+  render();
+};
+['sRounds','sCritic','sPar','sHil'].forEach(function(i){q(i).oninput=render;q(i).onchange=render});
+q('sRun').onclick=run; q('sReset').onclick=render;
+render();
+})();
+
+/* ============ design loop funnel ============ */
+(function(){
+var root=document.getElementById('loopRoot'); if(!root) return;
+
+root.innerHTML=
+'<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px"><span class="eyebrow" style="white-space:nowrap">Round</span><input type="range" id="lRd" min="0" max="4" step="1" value="1" style="flex:1"><b id="lRl" style="font-family:var(--sans);font-weight:800;font-size:1.1rem;min-width:14px;text-align:right">1</b></div>'+
+'<p class="small" id="lCtx" style="min-height:3.2em"></p>'+
+'<div class="funnel">'+NAMES.map(function(n,i){
+  return '<div class="fstage" style="background:var('+BGS[i]+');color:var('+n[1]+')"><div class="fl">'+n[0]+'</div><div class="fv" id="lV'+i+'">\u2014</div><div class="fc" id="lC'+i+'"></div></div>';
+}).join('')+'</div>'+
+'<div class="card" style="background:var(--paper-2);border-color:var(--rule)"><div class="eyebrow" style="margin-bottom:6px">The selection rule the PI agent wrote</div><p class="small" style="margin:0;color:var(--ink)">Score every candidate on all three tools and combine them into one weighted score. The Rosetta term carries a negative weight, because a more negative interface energy is a better one. Getting that sign backwards would have inverted the entire ranking.</p></div>'+
+'<div class="eyebrow" style="margin:26px 0 12px">Across four rounds and four scaffolds</div>'+
+'<div class="stats"><div><b>1,284</b><span>structures folded</span></div><div><b>92</b><span>sent to the bench</span></div><div><b>&gt;90%</b><span>expressed, soluble</span></div><div><b>2</b><span>gained variant binding</span></div></div>'+
+'<div style="margin-top:20px">'+
+'<div class="turn" style="border-top:1px solid var(--rule)"><div><div class="who mono" style="font-family:var(--mono);font-size:.82rem;font-weight:500">Nb21</div><div class="meta">I77V L59E Q87A R37Q</div></div><div class="say small" style="color:var(--ink)">Gained binding to JN.1 and KP.3 while keeping its ancestral binding. The parent nanobody barely touches JN.1.</div></div>'+
+'<div class="turn"><div><div class="who mono" style="font-family:var(--mono);font-size:.82rem;font-weight:500">Ty1</div><div class="meta">V32F G59D N54S F32S</div></div><div class="say small" style="color:var(--ink)">Newly acquired JN.1 binding. All four mutations sit in the CDR loops, and position 32 was mutated twice across rounds, the second time reversing the first.</div></div>'+
+'</div>';
+
+var r=document.getElementById('lRd');
+function up(){
+  var d=D[+r.value];
+  document.getElementById('lRl').textContent=r.value;
+  document.getElementById('lCtx').textContent=d.c;
+  d.s.forEach(function(x,i){
+    document.getElementById('lV'+i).textContent=x[0];
+    document.getElementById('lC'+i).textContent=x[1];
+  });
+}
+r.oninput=up; up();
+})();
+
+/* ============ human-in-the-loop builder ============ */
+(function(){
+var root=document.getElementById('buildRoot'); if(!root) return;
+var S={q:"",dom:DEF,team:[],rule:"",tool:"",n:96,nlabel:"",step:0};
+var esc=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
+var q=function(i){return document.getElementById(i)};
+
+function tags(list){
+  var h='<span class="tag pi">PI agent</span>';
+  h+=list.map(function(a){return '<span class="tag sci">'+esc(a)+'</span>'}).join('');
+  return h+'<span class="tag crit">Scientific Critic</span>';
+}
+function opts(list,ph){
+  return '<div>'+list.map(function(o){return '<button class="opt" data-v="'+esc(o)+'">'+esc(o)+'</button>'}).join('')+'</div>'+
+  '<input type="text" id="bWi" placeholder="'+esc(ph)+'" style="margin-top:4px">';
+}
+function foot(label){
+  return '<div style="display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap"><button id="bGo">'+label+'</button><span class="warn" id="bWarn"></span></div>';
+}
+function wire(next){
+  var sel=null;
+  Array.prototype.forEach.call(root.querySelectorAll('.opt'),function(b){
+    b.onclick=function(){
+      Array.prototype.forEach.call(root.querySelectorAll('.opt'),function(x){x.classList.remove('sel')});
+      b.classList.add('sel'); sel=b.dataset.v; q('bWi').value='';
+    };
+  });
+  q('bWi').oninput=function(){ if(this.value.trim()){Array.prototype.forEach.call(root.querySelectorAll('.opt'),function(x){x.classList.remove('sel')});sel=null} };
+  q('bGo').onclick=function(){
+    var w=q('bWi').value.trim(), v=w||sel;
+    if(!v){q('bWarn').textContent='Pick one or write your own.';return}
+    next(v,!!w);
+  };
+}
+function rail(){
+  return '<div class="rail">'+STEPS.map(function(s,i){return '<span class="pip '+(i===S.step?'on':i<S.step?'done':'')+'">'+s+'</span>'}).join('')+'</div>';
+}
+
+function render(){
+  if(S.step===0){
+    root.innerHTML=rail()+'<div class="card"><p class="ask">What are you trying to find out?</p>'+
+    '<p class="small" style="margin-bottom:12px">This is the only thing the framework needs to start. The PI agent reads it and recruits a team from it.</p>'+
+    '<textarea id="bQ" rows="3" placeholder="Design a molecule, model a system, test a mechanism\u2026"></textarea>'+
+    '<div class="eyebrow" style="margin:16px 0 8px">Or start from one of these</div>'+
+    PRE.map(function(p){return '<button class="opt" data-v="'+esc(p)+'">'+esc(p)+'</button>'}).join('')+
+    foot('Recruit the team')+'</div>';
+    Array.prototype.forEach.call(root.querySelectorAll('.opt'),function(b){
+      b.onclick=function(){Array.prototype.forEach.call(root.querySelectorAll('.opt'),function(x){x.classList.remove('sel')});b.classList.add('sel');q('bQ').value=b.dataset.v};
+    });
+    q('bGo').onclick=function(){
+      var v=q('bQ').value.trim();
+      if(!v){q('bWarn').textContent='Write a question or pick one.';return}
+      S.q=v; S.dom=DEF;
+      for(var i=0;i<DOM.length;i++){if(DOM[i].k.test(v)){S.dom=DOM[i];break}}
+      S.team=S.dom.t.slice(); S.step=1; render();
+    };
+    return;
+  }
+  if(S.step===1){
+    root.innerHTML=rail()+'<div class="card"><div class="eyebrow" style="margin-bottom:6px">Your question</div><p style="margin-bottom:16px">'+esc(S.q)+'</p>'+
+    '<p class="small" style="margin-bottom:12px">The PI agent ran team selection five times in parallel, merged the results, and reads this as a '+esc(S.dom.d)+' problem. Proposed team:</p>'+tags(S.team)+'</div>'+
+    '<div class="card" style="margin-top:14px"><p class="ask">Is that the right room?</p>'+
+    '<p class="small" style="margin-bottom:12px">The agents will not notice a missing discipline. They only know what you told them.</p>'+
+    opts(["Approve the team as proposed","Add an experimentalist who owns the validation step","Add a domain skeptic with no stake in the method","Swap the ML seat for a statistician"],"Or name a discipline to add")+
+    foot('Set the agenda rule')+'</div>';
+    wire(function(v,custom){
+      if(custom)S.team.push(v);
+      else if(/experimentalist/.test(v))S.team.push('Experimental Lead');
+      else if(/skeptic/.test(v))S.team.push('Independent Domain Skeptic');
+      else if(/statistician/.test(v))S.team=S.team.map(function(a){return /Machine Learning/.test(a)?'Applied Statistician':a});
+      S.step=2;render();
+    });
+    return;
+  }
+  if(S.step===2){
+    root.innerHTML=rail()+'<div class="card"><div class="eyebrow" style="margin-bottom:8px">First team meeting, no agenda rules attached</div>'+
+    '<p style="margin:0;font-style:italic">\u201cBoth approaches have merit. We recommend pursuing them in parallel and rebalancing as evidence accumulates.\u201d</p></div>'+
+    '<div class="card" style="margin-top:14px"><p class="ask">What rule forces a decision?</p>'+
+    '<p class="small" style="margin-bottom:12px">Left alone the agents hedge, and a hedge cannot be executed. This is the highest-leverage sentence you will write.</p>'+
+    opts(["Choose only one option per question","Justify every choice with a specific citation","Name the single assumption that would sink this if wrong","Reject any answer that cannot be run this month"],"Or write your own rule")+
+    foot('Pick the tools')+'</div>';
+    wire(function(v){S.rule=v;S.step=3;render()});
+    return;
+  }
+  if(S.step===3){
+    root.innerHTML=rail()+'<div class="card"><div class="eyebrow" style="margin-bottom:8px">Second team meeting, your rule attached</div>'+
+    '<p class="small" style="margin-bottom:10px">The team committed to one approach and proposed a tool set for '+esc(S.dom.d)+'.</p>'+
+    S.dom.o.map(function(o){return '<div style="font-size:.98rem;padding:3px 0">\u00b7 '+esc(o)+'</div>'}).join('')+
+    '<p class="small" style="margin:14px 0 0;color:var(--crit)">The agents do not know what you can actually run. '+esc(S.dom.h)+'.</p></div>'+
+    '<div class="card" style="margin-top:14px"><p class="ask">What constrains the tool set?</p>'+
+    '<p class="small" style="margin-bottom:12px">The training cutoff bites here too. Left alone the agents reach for whatever was current when they were trained.</p>'+
+    opts(["Only what runs on hardware we already have","Only tools with published benchmarks in this field","Only open source, no license spend","Only what a first-year student could rerun"],"Or write your own constraint")+
+    foot('Set the budget')+'</div>';
+    wire(function(v){S.tool=v;S.step=4;render()});
+    return;
+  }
+  if(S.step===4){
+    root.innerHTML=rail()+'<div class="card"><div class="eyebrow" style="margin-bottom:8px">The PI wrote the selection rule</div>'+
+    '<p class="small" style="margin:0">Score every candidate on each tool, combine into a weighted score, carry the top few into the next round, repeat. It has no idea how many candidates you can put through '+esc(S.dom.v)+', and that number decides how aggressively the loop has to filter.</p></div>'+
+    '<div class="card" style="margin-top:14px"><p class="ask">How many candidates reach validation?</p>'+
+    opts(["12, one exploratory batch","96, one plate or one run","384, four plates","Whatever survives, no fixed cap"],"Or write a number")+
+    foot('Configure the run')+'</div>';
+    wire(function(v){var m=v.match(/\d+/);S.n=m?parseInt(m[0],10):0;S.nlabel=v;S.step=5;render()});
+    return;
+  }
+
+  var plan="Draft a full Virtual Lab meeting plan for this project.\n\nResearch question: "+S.q+
+  "\nAgent team: "+S.team.join(', ')+", plus a PI agent and a Scientific Critic."+
+  "\nAgenda rule attached to every meeting: "+S.rule+
+  "\nTool constraint: "+S.tool+
+  "\nValidation budget: "+(S.nlabel||S.n)+
+  "\n\nGive me the title, expertise, goal, and role prompt for each agent, then the agenda and agenda questions for each of the five phases: team selection, project specification, tools selection, tools implementation, workflow design.";
+
+  root.innerHTML=rail()+
+  '<div class="card"><div class="eyebrow" style="margin-bottom:6px">Your lab, configured</div>'+
+  '<p style="font-size:1.1rem;margin-bottom:16px">'+esc(S.q)+'</p>'+tags(S.team)+
+  '<div style="margin-top:14px;border-top:1px solid var(--rule);padding-top:12px">'+
+  [['Agenda rule',S.rule],['Tool constraint',S.tool],['Validation budget',S.nlabel||String(S.n)]].map(function(x){
+    return '<div class="mrun" style="grid-template-columns:132px minmax(0,1fr)"><span>'+x[0]+'</span><div>'+esc(x[1])+'</div></div>';
+  }).join('')+'</div></div>'+
+
+  '<div class="card" style="margin-top:14px"><h3>What runs without you</h3>'+
+  '<p class="small" style="margin-bottom:14px">Team selection, project specification, tool selection, writing and debugging every script, and designing the scoring rule.</p>'+
+  '<h3>What stays yours</h3>'+
+  '<p class="small" style="margin:0">The question. The rule that forces a decision. The knowledge of what you can actually run. The number of things you can test. And catching the code that looks right and is not.</p></div>'+
+
+  '<div class="card" style="margin-top:14px"><h3 style="margin-bottom:10px">Next steps</h3><ol class="steps">'+
+  ['<code>pip install virtual-lab</code>, then set your model API key as an environment variable.',
+   'Open the nanobody notebook in the repo and use it as the template. It maps one to one onto the five phases.',
+   'Write your PI and Critic prompts. Four fields each: title, expertise, goal, role. Everything downstream inherits from these.',
+   'Run team selection as an individual meeting with the PI, five in parallel, then one merge.',
+   'Run project specification as a team meeting, three rounds, Critic in, with your rule attached as an agenda rule.',
+   'Run one individual meeting per tool with the relevant scientist and the Critic. Expect the first draft to contain a placeholder that looks like real code.',
+   'Read only the PI summaries. That is the point of the architecture.',
+   'Execute, then hand '+(S.n?S.n:'the survivors')+' candidates to '+esc(S.dom.v)+'.'].map(function(t){return '<li><div>'+t+'</div></li>'}).join('')+
+  '</ol><p class="small" style="margin-top:14px">Budget roughly 300 model calls for the design phase. Wall clock is about 5 to 10 minutes per meeting, whether you run one or five in parallel.</p></div>'+
+
+  '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px">'+
+  '<button id="bCopy">Copy this as a prompt</button><button id="bAgain" class="ghost">Start over</button>'+
+  '<span class="small" id="bCopied" style="color:var(--sci)"></span></div>';
+
+  q('bAgain').onclick=function(){S={q:"",dom:DEF,team:[],rule:"",tool:"",n:96,nlabel:"",step:0};render()};
+  q('bCopy').onclick=function(){
+    var done=function(){q('bCopied').textContent='Copied. Paste it into Claude or ChatGPT.';setTimeout(function(){q('bCopied').textContent=''},4000)};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(plan).then(done,fallback)}else fallback();
+    function fallback(){
+      var ta=document.createElement('textarea');ta.value=plan;ta.style.position='fixed';ta.style.opacity='0';
+      document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){q('bCopied').textContent='Copy failed. Select the text manually.'}
+      document.body.removeChild(ta);
+    }
+  };
+}
+render();
+})();
